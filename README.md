@@ -71,3 +71,11 @@ Escape lo cierra.
 ## Estado del sistema y energía
 
 Se muestra u oculta al pulsar la batería o la memoria de la barra. Widget arriba a la derecha con CPU, temperatura, memoria, swap y GPU, y tres botones para el perfil de energía (ahorro, normal, potencia) mediante `powerprofilesctl`.
+
+## Google Calendar
+
+- `scripts/gcal-auth.py`: autoriza una vez con tu cuenta (solo lectura) y guarda el token en `~/.config/calendar-reminders/`.
+- `scripts/gcal-sync.py`: descarga los eventos de 3 meses atrás a 6 meses adelante. El demonio de avisos lo ejecuta cada 15 minutos.
+- Los eventos aparecen en el calendario junto a tus recordatorios, marcados con `G`.
+- Avisos 10 minutos antes de cada evento con hora, y un aviso si hay que volver a autorizar.
+- Requiere `google-api-python-client` y `google-auth-oauthlib` (`pip install --user`).

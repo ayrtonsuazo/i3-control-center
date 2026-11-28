@@ -3,6 +3,7 @@
 
   gcal-sync.py            fetch events (3 months back, 6 months ahead) and print a summary
   gcal-sync.py --next 15  also list the next 15 events to compare with the Google web
+  gcal-sync.py --background  non-interactive (used by the reminder daemon); exit 3 if re-authorisation is needed
 
 Read-only. Output: ~/.config/calendar-reminders/google_events.json (never committed).
 Recurring events are expanded into single occurrences (singleEvents=true).
@@ -85,7 +86,12 @@ def main():
 
     if not os.path.exists(gcal_auth.CLIENT_FILE):
         return gcal_auth.missing_client_help()
-    creds = gcal_auth.load_or_sign_in()
+    background = "--background" in sys.argv
+    try:
+        creds = gcal_auth.load_or_sign_in(interactive=not background)
+    except RuntimeError as exc:
+        print(exc)
+        return 3
     service = build("calendar", "v3", credentials=creds, cache_discovery=False)
 
     now = datetime.datetime.now(datetime.timezone.utc)

@@ -59,21 +59,91 @@ def due_at(item):
 
 
 # ------------------------------------------------------------- notifier ---
+SYNC_EVERY = 15 * 60          # seconds between Google syncs
+LEAD = 10                     # minutes before a timed Google event
+GCAL_SYNC = os.path.expanduser("~/.local/bin/gcal-sync.py")
+NOTIFIED_GOOGLE = os.path.join(DATA_DIR, "google_notified.json")
+
+
+def notify(title, body, urgency="normal"):
+    subprocess.run(["notify-send", "-u", urgency, "-a", "Calendario", title, body],
+                   capture_output=True)
+
+
+def load_notified_google():
+    try:
+        with open(NOTIFIED_GOOGLE, encoding="utf-8") as fh:
+            return set(json.load(fh))
+    except (OSError, ValueError):
+        return set()
+
+
+def save_notified_google(keys):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(NOTIFIED_GOOGLE, "w", encoding="utf-8") as fh:
+        json.dump(sorted(keys), fh)
+
+
+def sync_google():
+    """Run gcal-sync.py without browser. Returns its exit code."""
+    try:
+        res = subprocess.run([sys.executable, GCAL_SYNC, "--background"],
+                             capture_output=True, text=True, timeout=240)
+        return res.returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return 1
+
+
+def warn_google_events(keys):
+    """Notify LEAD minutes before each timed Google event (once per event)."""
+    now = datetime.datetime.now()
+    changed = False
+    for ev in load_google():
+        if ev.get("all_day"):
+            continue
+        try:
+            start = datetime.datetime.fromisoformat(ev["start"])
+        except (KeyError, ValueError):
+            continue
+        key = f'{ev.get("id")}|{ev["start"]}'
+        if key in keys:
+            continue
+        if start - datetime.timedelta(minutes=LEAD) <= now < start + datetime.timedelta(hours=1):
+            notify(f"En {LEAD} min: {ev.get('summary', '')}",
+                   f"{ev['start'][11:16]}  ·  {ev.get('calendar', '')}")
+            keys.add(key)
+            changed = True
+    if changed:
+        save_notified_google(keys)
+
+
 def notifier_loop():
+    last_sync = 0.0
+    token_warned = False
+    keys = load_notified_google()
     while True:
         now = datetime.datetime.now()
+        # 1) personal reminders
         items = load()
         changed = False
         for item in items:
             when = due_at(item)
             if when and not item.get("notified") and when <= now:
-                subprocess.run(["notify-send", "-u", "critical", "-a", "Recordatorio",
-                                "Recordatorio", f"{item['time']}  {item['text']}"],
-                               capture_output=True)
+                notify("Recordatorio", f"{item['time']}  {item['text']}", "critical")
                 item["notified"] = True
                 changed = True
         if changed:
             save(items)
+        # 2) Google Calendar: sync every SYNC_EVERY seconds, then warn about timed events
+        if time.time() - last_sync >= SYNC_EVERY:
+            rc = sync_google()
+            last_sync = time.time()
+            if rc == 3 and not token_warned:
+                notify("Google Calendar", "Hay que volver a autorizar: ejecuta gcal-auth.py", "critical")
+                token_warned = True
+            elif rc == 0:
+                token_warned = False
+        warn_google_events(keys)
         time.sleep(20)
 
 
