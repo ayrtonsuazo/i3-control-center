@@ -123,6 +123,8 @@ class Player(Gtk.Window):
         GLib.timeout_add(1000, self.refresh)
         # SIGUSR1 (sent by music-widget-open.sh) expands/collapses the card
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.on_usr1)
+        self.had_focus = False
+        self.connect("focus-in-event", self.on_focus_in)
         self.connect("focus-out-event", self.on_focus_out)
 
     # ---- layouts -----------------------------------------------------------
@@ -222,15 +224,19 @@ class Player(Gtk.Window):
             self.set_expanded(not self.expanded)
         return False
 
-    def on_focus_out(self, *_a):
-        # Clicking elsewhere collapses the card back to the pill
-        if self.expanded:
-            GLib.timeout_add(250, self.maybe_collapse)
+    def on_focus_in(self, *_a):
+        self.had_focus = True
         return False
 
-    def maybe_collapse(self):
-        if self.expanded and not any(w.is_active() for w in Gtk.Window.list_toplevels()):
-            self.set_expanded(False)
+    def on_focus_out(self, *_a):
+        # Leaving the widget (click elsewhere or switching workspace) closes it.
+        if self.had_focus:
+            GLib.timeout_add(250, self.maybe_close)
+        return False
+
+    def maybe_close(self):
+        if not any(w.is_active() for w in Gtk.Window.list_toplevels()):
+            Gtk.main_quit()
         return False
 
     def on_usr1(self):
@@ -323,7 +329,7 @@ class Player(Gtk.Window):
 
 if __name__ == "__main__":
     win = Player()
+    win.set_expanded(True)  # opened from the bar title as a card
     win.show_all()
-    win.stack.set_visible_child_name("pill")
-    win.resize(W, H_PILL)
+    win.present()
     Gtk.main()
