@@ -86,6 +86,9 @@ exec --no-startup-id dunst
 # Session environment for X11 (clear leftovers from Hyprland in the systemd user manager)
 exec --no-startup-id systemctl --user unset-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE && systemctl --user set-environment XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=i3 XDG_SESSION_DESKTOP=i3 DESKTOP_SESSION=i3 && systemctl --user restart voxtype.service
 
+# Desktop portals (file dialogs for Flatpak apps such as Sublime Text)
+exec --no-startup-id systemctl --user start i3-session.target
+
 # ydotool daemon: types dictated text on X11 (voxtype uses it)
 exec --no-startup-id sh -c 'pgrep -x ydotoold >/dev/null || ydotoold'
 
