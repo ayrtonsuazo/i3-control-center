@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Lock screen: blurred wallpaper with big clock and date, drawn fresh at every lock.
-# i3lock draws the password indicator in the centre.
+# Lock screen (i3lock-color): blurred wallpaper, native clock and date, and a
+# framed password box. i3lock-color only draws circular indicators, so the box
+# frame is painted in the background and the indicator sits inside it.
 set -e
-FONT="$HOME/.local/share/fonts/grayblocks/iosevka_nerd_font.ttf"
+FONT="Iosevka Nerd Font"
 WP="$HOME/Imágenes/Wallpapers/02-engine-cluster.png"
 CACHE="$HOME/.cache/lock"
 mkdir -p "$CACHE"
@@ -10,14 +11,24 @@ OUT="$CACHE/lock.png"
 RES=$(xrandr 2>/dev/null | awk '/ connected primary/{split($4,a,"+"); print a[1]; exit}')
 RES=${RES:-1920x1200}
 W=${RES%x*}; H=${RES#*x}
-BAT=$(cat /sys/class/power_supply/BAT0/capacity 2>/dev/null || echo "")
+# Box geometry (centre x, centre y, width, height), scaled for the screen
+BX=$((W/2)); BY=$((H*66/100)); BW=286; BH=46
 magick "$WP" -resize "${W}x${H}^" -gravity center -extent "${W}x${H}" \
   -blur 0x18 -brightness-contrast -45x-5 \
   \( -size "${W}x${H}" gradient:'#00000000-#000000aa' \) -composite \
-  -font "$FONT" -fill '#f2ebe0' \
-  -gravity north -pointsize 200 \
-  -annotate +0+60 "$(date +%H)" -annotate +0+245 "$(date +%M)" \
-  -pointsize 40 -annotate +0+410 "$(date '+%d %b %A')" \
-  -gravity south-east -pointsize 26 -annotate +40+30 "${BAT:+$BAT%}" \
+  -fill none -stroke '#d8b56b' -strokewidth 2 \
+  -draw "roundrectangle $((BX-BW/2)),$((BY-BH/2)) $((BX+BW/2)),$((BY+BH/2)) 6,6" \
   "$OUT"
-exec /usr/bin/i3lock -n -f -i "$OUT"
+exec "$HOME/.local/bin/i3lock" -n -f -i "$OUT" \
+  --clock --force-clock \
+  --time-str "%H:%M" --time-font "$FONT" --time-size 200 --time-color f2ebe0ff \
+  --time-pos "w/2:h*0.14" --time-align 0 \
+  --date-str "%d %b %A" --date-font "$FONT" --date-size 40 --date-color f2ebe0ff \
+  --date-pos "w/2:h*0.14+230" \
+  --ind-pos "$((BX-BW/2+30)):$BY" --radius 12 --ring-width 2 \
+  --ring-color d8b56b00 --insidever-color 00000000 --insidewrong-color 00000000 \
+  --inside-color 00000000 --keyhl-color d8b56bff --bshl-color e5707aff \
+  --verif-color d6d3e4ff --wrong-color e5707aff \
+  --greeter-text "Enter Password" --greeter-font "$FONT" --greeter-size 18 \
+  --greeter-color 8e89a8ff --greeter-pos "$((BX)):$BY" \
+  --ignore-empty-password
