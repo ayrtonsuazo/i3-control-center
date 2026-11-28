@@ -1,0 +1,6 @@
+[general]
+bars = 0
+[color]
+gradient = 1
+gradient_color_1 = '#6fc3c8'
+gradient_color_2 = '#6fc3c8'

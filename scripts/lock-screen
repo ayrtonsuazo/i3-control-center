@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Lock the screen with i3lock (used by Mod+Shift+x and before suspend).
+exec i3lock -c 2b2938
