@@ -19,6 +19,7 @@ I3/
 │   ├── music-widget.py           reproductor (píldora + tarjeta, playerctl)
 │   ├── music-widget-launch.sh    lanza el reproductor arriba al centro
 │   ├── music-widget-open.sh      clic en el título de la barra: abre o expande
+│   ├── system-widget.py          rendimiento, memoria, GPU y perfil de energía
 │   ├── screenshot-area.sh        captura de área: guarda y copia
 │   ├── control-center.py         centro de control (GTK3)
 │   ├── control-center-toggle.sh  abre o cierra el panel
@@ -65,3 +66,7 @@ Escape lo cierra.
 
 - Píldora arriba al centro. Pulsa el título de la barra o la píldora para expandirla.
 - Tarjeta: menú (abre ncmpcpp), anterior, play/pausa, siguiente y corazón. El corazón añade la canción actual a `~/.config/music-widget/favoritos.txt`.
+
+## Estado del sistema y energía
+
+Widget arriba a la derecha con CPU, temperatura, memoria, swap y GPU, y tres botones para el perfil de energía (ahorro, normal, potencia) mediante `powerprofilesctl`.
