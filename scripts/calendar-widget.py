@@ -21,6 +21,7 @@ W = 500
 I_PREV, I_NEXT, I_PLUS, I_TRASH = chr(0xF053), chr(0xF054), chr(0xF067), chr(0xF1F8)
 MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
           "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+COLORS = ["#6fc3c8", "#9a8fd0", "#e5707a", "#e0b872", "#a8d8a0"]  # one colour per reminder
 WEEKDAYS = ["D", "L", "M", "X", "J", "V", "S"]  # week starts on Sunday
 
 
@@ -195,7 +196,10 @@ def run_window():
                 if self.grid.child_get_property(child, "top-attach") > 0:
                     self.grid.remove(child)
             items = load()
-            with_reminders = {it["date"] for it in items if it.get("date")}
+            day_color = {}
+            for it in items:
+                if it.get("date"):
+                    day_color.setdefault(it["date"], it.get("color", COLORS[0]))
             today = datetime.date.today()
             cal = calendar.Calendar(firstweekday=6)
             for row, week in enumerate(cal.monthdayscalendar(self.year, self.month), start=1):
@@ -213,7 +217,10 @@ def run_window():
                         btn.get_style_context().add_class("sel")
                     btn.connect("clicked", self.on_day, date)
                     box.pack_start(btn, True, True, 0)
-                    dot = Gtk.Label(label="●" if date.isoformat() in with_reminders else " ")
+                    iso = date.isoformat()
+                    dot = Gtk.Label(label=" ")
+                    if iso in day_color:
+                        dot.set_markup(f'<span foreground="{day_color[iso]}">●</span>')
                     dot.get_style_context().add_class("dot")
                     box.pack_start(dot, False, False, 0)
                     self.grid.attach(box, col, row, 1, 1)
@@ -236,8 +243,8 @@ def run_window():
             for it in items:
                 row = Gtk.ListBoxRow()
                 box = Gtk.Box(spacing=8)
-                t = Gtk.Label(label=it.get("time", ""), xalign=0)
-                t.get_style_context().add_class("head")
+                t = Gtk.Label(xalign=0)
+                t.set_markup(f'<span foreground="{it.get("color", COLORS[0])}" weight="bold">{it.get("time", "")}</span>')
                 txt = Gtk.Label(label=it.get("text", ""), xalign=0)
                 txt.set_ellipsize(3)
                 txt.set_hexpand(True)
@@ -270,7 +277,8 @@ def run_window():
                 return
             items = load()
             new_id = max([it.get("id", 0) for it in items] + [0]) + 1
-            items.append({"id": new_id, "date": self.selected.isoformat(), "time": when,
+            color = COLORS[len(items) % len(COLORS)]
+            items.append({"id": new_id, "date": self.selected.isoformat(), "time": when, "color": color,
                           "text": text, "notified": False})
             save(items)
             self.text_entry.set_text("")
