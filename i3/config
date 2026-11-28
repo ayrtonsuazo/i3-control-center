@@ -62,7 +62,7 @@ for_window [title="^widget-system$"] floating enable, border pixel 0, move absol
 exec --no-startup-id python3 ~/.local/bin/system-widget.py
 
 # Music widget (pill that expands to a card), top center under the bar
-for_window [title="^widget-player$"] floating enable, border pixel 0, move absolute position 790px 40px
+for_window [title="^widget-player$"] floating enable, border pixel 0
 
 # Voxtype: Mod+t starts/stops dictation (text is typed where the cursor is)
 bindsym $mod+t exec --no-startup-id voxtype record toggle

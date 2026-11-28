@@ -11,8 +11,9 @@ import urllib.request
 import gi
 
 gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import GdkPixbuf, GLib, Gtk  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 GLib.set_prgname("widget-player")
 
@@ -224,6 +225,16 @@ class Player(Gtk.Window):
             self.set_expanded(not self.expanded)
         return False
 
+    def place_under_pointer(self):
+        """Centre the card under the pointer (where the bar title was clicked)."""
+        display = Gdk.Display.get_default()
+        _screen, px, _py = display.get_default_seat().get_pointer().get_position()
+        screen_w = self.get_screen().get_width()
+        x = max(4, min(px - W // 2, screen_w - W - 4))
+        subprocess.run(["i3-msg", f'[title="^widget-player$"] move absolute position {x}px 40px'],
+                       capture_output=True)
+        return False
+
     def on_focus_in(self, *_a):
         self.had_focus = True
         return False
@@ -332,4 +343,5 @@ if __name__ == "__main__":
     win.set_expanded(True)  # opened from the bar title as a card
     win.show_all()
     win.present()
+    GLib.timeout_add(250, win.place_under_pointer)
     Gtk.main()
