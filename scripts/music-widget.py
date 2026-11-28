@@ -3,6 +3,7 @@
 into a card with artwork, progress and controls. Uses playerctl (MPRIS)."""
 import hashlib
 import os
+import signal
 import subprocess
 import threading
 import urllib.request
@@ -109,6 +110,8 @@ class Player(Gtk.Window):
 
         self.refresh()
         GLib.timeout_add(1000, self.refresh)
+        # SIGUSR1 (sent by music-widget-open.sh) expands/collapses the card
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.on_usr1)
 
     # ---- layouts -----------------------------------------------------------
     def build_pill(self):
@@ -194,6 +197,10 @@ class Player(Gtk.Window):
         self.expanded = on
         self.stack.set_visible_child_name("card" if on else "pill")
         self.resize(W, H_CARD if on else H_PILL)
+
+    def on_usr1(self):
+        self.set_expanded(not self.expanded)
+        return True
 
     def on_seek_release(self, _w, _e):
         self.seeking = False

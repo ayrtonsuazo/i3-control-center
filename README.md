@@ -18,6 +18,7 @@ I3/
 │   ├── lock-screen               bloqueo con i3lock
 │   ├── music-widget.py           reproductor (píldora + tarjeta, playerctl)
 │   ├── music-widget-launch.sh    lanza el reproductor arriba al centro
+│   ├── music-widget-open.sh      clic en el título de la barra: abre o expande
 │   ├── screenshot-area.sh        captura de área: guarda y copia
 │   ├── control-center.py         centro de control (GTK3)
 │   ├── control-center-toggle.sh  abre o cierra el panel
