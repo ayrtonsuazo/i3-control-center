@@ -16,6 +16,7 @@ import time
 
 DATA_DIR = os.path.expanduser("~/.config/calendar-reminders")
 DATA_FILE = os.path.join(DATA_DIR, "reminders.json")
+GOOGLE_FILE = os.path.join(DATA_DIR, "google_events.json")  # written by gcal-sync.py
 W = 500
 
 I_PREV, I_NEXT, I_PLUS, I_TRASH = chr(0xF053), chr(0xF054), chr(0xF067), chr(0xF1F8)
@@ -40,6 +41,14 @@ def save(items):
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(items, fh, ensure_ascii=False, indent=1)
     os.replace(tmp, DATA_FILE)
+
+
+def load_google():
+    try:
+        with open(GOOGLE_FILE, encoding="utf-8") as fh:
+            return json.load(fh).get("events", [])
+    except (OSError, ValueError):
+        return []
 
 
 def due_at(item):
@@ -202,6 +211,8 @@ def run_window():
             for it in items:
                 if it.get("date"):
                     day_color.setdefault(it["date"], it.get("color", COLORS[0]))
+            for ev in load_google():
+                day_color.setdefault(ev["start"][:10], ev.get("color") or COLORS[0])
             today = datetime.date.today()
             cal = calendar.Calendar(firstweekday=6)
             for row, week in enumerate(cal.monthdayscalendar(self.year, self.month), start=1):
@@ -240,29 +251,50 @@ def run_window():
             self.day_title.set_text(self.selected.strftime("%B %Y").lower())
             for child in self.list.get_children():
                 self.list.remove(child)
-            items = sorted((it for it in load() if it.get("date") == self.selected.isoformat()),
-                           key=lambda it: it.get("time", ""))
-            for it in items:
+            iso = self.selected.isoformat()
+            rows = []
+            for ev in load_google():
+                if ev["start"][:10] == iso:
+                    key = "00:00" if ev.get("all_day") else ev["start"][11:16]
+                    rows.append((key, "google", ev))
+            for it in load():
+                if it.get("date") == iso:
+                    rows.append((it.get("time", ""), "reminder", it))
+            rows.sort(key=lambda r: r[0])
+            for key, kind, it in rows:
                 row = Gtk.ListBoxRow()
                 box = Gtk.Box(spacing=8)
+                if kind == "google":
+                    label_time = "todo el día" if it.get("all_day") else key
+                    text = it.get("summary", "")
+                    color = it.get("color") or COLORS[0]
+                else:
+                    label_time = it.get("time", "")
+                    text = it.get("text", "")
+                    color = it.get("color", COLORS[0])
                 t = Gtk.Label(xalign=0)
-                t.set_markup(f'<span foreground="{it.get("color", COLORS[0])}" weight="bold">{it.get("time", "")}</span>')
-                txt = Gtk.Label(label=it.get("text", ""), xalign=0)
+                t.set_markup(f'<span foreground="{color}" weight="bold">{label_time}</span>')
+                txt = Gtk.Label(label=text, xalign=0)
                 txt.set_ellipsize(3)
                 txt.set_hexpand(True)
-                if it.get("notified"):
-                    txt.get_style_context().add_class("muted")
-                trash = Gtk.Button(label=I_TRASH)
-                trash.get_child().get_style_context().add_class("danger")
-                trash.connect("clicked", lambda _b, iid=it.get("id"): self.delete_reminder(iid))
                 box.pack_start(t, False, False, 0)
                 box.pack_start(txt, True, True, 0)
-                box.pack_end(trash, False, False, 0)
+                if kind == "google":
+                    tag = Gtk.Label(label="G")
+                    tag.get_style_context().add_class("muted")
+                    box.pack_end(tag, False, False, 0)
+                else:
+                    if it.get("notified"):
+                        txt.get_style_context().add_class("muted")
+                    trash = Gtk.Button(label=I_TRASH)
+                    trash.get_child().get_style_context().add_class("danger")
+                    trash.connect("clicked", lambda _b, iid=it.get("id"): self.delete_reminder(iid))
+                    box.pack_end(trash, False, False, 0)
                 row.add(box)
                 self.list.add(row)
-            if not items:
+            if not rows:
                 row = Gtk.ListBoxRow()
-                lbl = Gtk.Label(label="Sin recordatorios", xalign=0)
+                lbl = Gtk.Label(label="Sin eventos", xalign=0)
                 lbl.get_style_context().add_class("muted")
                 row.add(lbl)
                 self.list.add(row)
