@@ -95,6 +95,8 @@ def run_window():
     button.day { min-width: 34px; min-height: 26px; padding: 0; }
     entry { background: #3a3750; border: none; border-radius: 0; padding: 4px 6px; }
     .danger { color: #e5707a; }
+    list, listbox, row { background-color: #2b2938; border: none; border-radius: 0; box-shadow: none; }
+    row:focus, row:hover { background-color: #2b2938; }
     """
 
     class Calendar(Gtk.Window):
