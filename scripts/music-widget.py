@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Music widget for i3: a compact pill (title + prev/play/next) that expands
-into a card with artwork, progress and controls. Uses playerctl (MPRIS)."""
+"""Music widget for i3: a compact pill (title + controls) that expands into a
+rounded card with artwork, progress and controls. Uses playerctl (MPRIS)."""
 import hashlib
 import os
 import signal
@@ -18,28 +18,34 @@ GLib.set_prgname("widget-player")
 
 W = 340
 H_PILL = 40
-H_CARD = 430
-ART = 230
+H_CARD = 410
+ART = 200
 CACHE = os.path.expanduser("~/.cache/music-widget")
+FAVS = os.path.expanduser("~/.config/music-widget/favoritos.txt")
 
 # Nerd Font glyphs (Font Awesome range)
 I_PREV, I_PLAY, I_PAUSE, I_NEXT = chr(0xF048), chr(0xF04B), chr(0xF04C), chr(0xF051)
+I_MENU, I_HEART = chr(0xF0C9), chr(0xF08A)
 I_NOTE = chr(0xF001)
 
 CSS = b"""
-window { background-color: #2b2938; border: 1px solid #3a3750; }
+window { background: transparent; }
 label, button { font-family: "Iosevka Nerd Font"; color: #d6d3e4; }
-.title { font-size: 11pt; font-weight: bold; }
+.pill { background-color: #2b2938; border: 1px solid #3a3750; border-radius: 20px; }
+.card { background-color: #3a3750; border-radius: 22px; padding: 14px; }
+.title { font-size: 12pt; font-weight: bold; }
 .artist { font-size: 9pt; color: #8e89a8; }
 .small { font-size: 8pt; color: #8e89a8; }
 .cyan { color: #6fc3c8; }
-.pink { color: #e5707a; }
-.ctrl { font-size: 15pt; }
-button { background: transparent; border: none; border-radius: 0; padding: 2px 8px; box-shadow: none; }
-button:hover { background: #3a3750; }
-scale trough { background: #3a3750; border-radius: 0; min-height: 4px; }
-scale highlight { background: #9a8fd0; border-radius: 0; }
-scale slider { background: #e5707a; border-radius: 0; min-width: 10px; min-height: 10px; }
+.ctrl { font-size: 14pt; }
+.play { background-color: #d6d3e4; border-radius: 50%; min-width: 52px; min-height: 52px; padding: 0; }
+.play label { color: #3a3750; font-size: 17pt; }
+.art { border-radius: 16px; }
+button { background: transparent; border: none; border-radius: 50%; padding: 4px 8px; box-shadow: none; }
+button:hover { background: #4a4766; }
+scale trough { background-color: #4a4766; border-radius: 4px; min-height: 4px; }
+scale highlight { background-color: #d6d3e4; border-radius: 4px; }
+scale slider { background-color: #d6d3e4; border-radius: 50%; min-width: 12px; min-height: 12px; margin: -4px 0; }
 """
 
 
@@ -74,6 +80,12 @@ def fetch_art(url):
     return ""
 
 
+def save_favorite(line):
+    os.makedirs(os.path.dirname(FAVS), exist_ok=True)
+    with open(FAVS, "a", encoding="utf-8") as fh:
+        fh.write(line + "\n")
+
+
 def label(text="", css=None, xalign=0.5):
     lbl = Gtk.Label(label=text, xalign=xalign)
     if css:
@@ -91,15 +103,21 @@ class Player(Gtk.Window):
         self.connect("destroy", Gtk.main_quit)
         self.connect("key-press-event", lambda _w, e: self.destroy() if e.keyval == 0xFF1B else None)
 
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None:
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
         provider = Gtk.CssProvider()
         provider.load_from_data(CSS)
-        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.StyleContext.add_provider_for_screen(screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         self.expanded = False
         self.seeking = False
         self.current_art = None
         self.length_us = 0
-        self.art_pending = None
+        self.last_track = ""
 
         self.stack = Gtk.Stack()
         self.stack.set_homogeneous(False)
@@ -117,90 +135,114 @@ class Player(Gtk.Window):
     def build_pill(self):
         box = Gtk.EventBox()
         row = Gtk.Box(spacing=6)
+        row.get_style_context().add_class("pill")
         row.set_margin_start(10)
         row.set_margin_end(4)
         row.set_valign(Gtk.Align.CENTER)
-        self.pill_icon = label(I_NOTE, "cyan")
+        self.pill_icon = label(I_PLAY, "cyan")
         self.pill_title = label("", "title", 0.0)
         self.pill_title.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
         self.pill_title.set_max_width_chars(28)
         self.pill_title.set_hexpand(True)
         row.pack_start(self.pill_icon, False, False, 0)
         row.pack_start(self.pill_title, True, True, 0)
-        self.pill_btns = self.ctrl_buttons(small=True)
-        for b in self.pill_btns:
+        prev, self.pill_play, nxt = self.transport(small=True)
+        for b in (prev, self.pill_play, nxt):
             row.pack_end(b, False, False, 0)
         box.add(row)
         box.connect("button-press-event", self.on_pill_click)
         return box
 
     def build_card(self):
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        for side in ("top", "bottom", "start", "end"):
-            getattr(card, f"set_margin_{side}")(14)
-        head = label("", "small")
-        self.card_head = head
-        card.pack_start(head, False, False, 0)
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.get_style_context().add_class("card")
         self.art = Gtk.Image()
         self.art.set_size_request(ART, ART)
+        self.art.get_style_context().add_class("art")
         card.pack_start(self.art, False, False, 0)
-        self.card_title = label("", "title")
+
+        self.card_title = label("", "title", 0.0)
         self.card_title.set_ellipsize(3)
-        self.card_artist = label("", "artist")
+        self.card_artist = label("", "artist", 0.0)
         self.card_artist.set_ellipsize(3)
         card.pack_start(self.card_title, False, False, 0)
         card.pack_start(self.card_artist, False, False, 0)
 
         self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 1)
         self.scale.set_draw_value(False)
-        self.scale.connect("button-press-event", lambda *_a: setattr(self, "seeking", True) or False)
+        self.scale.connect("button-press-event", self.on_seek_press)
         self.scale.connect("button-release-event", self.on_seek_release)
-        card.pack_start(self.scale, False, False, 0)
+        card.pack_start(self.scale, False, False, 4)
+
         times = Gtk.Box()
         self.t_now = label("00:00", "small", 0.0)
-        self.t_len = label("00:00", "small", 1.0)
+        self.t_len = label("--:--", "small", 1.0)
         times.pack_start(self.t_now, True, True, 0)
         times.pack_end(self.t_len, False, False, 0)
         card.pack_start(times, False, False, 0)
 
-        controls = Gtk.Box(spacing=6, homogeneous=True)
-        self.card_btns = self.ctrl_buttons(small=False)
-        for b in self.card_btns:
-            controls.pack_start(b, True, True, 0)
-        card.pack_start(controls, False, False, 0)
+        controls = Gtk.Box(spacing=4, halign=Gtk.Align.CENTER)
+        menu = Gtk.Button(label=I_MENU)
+        menu.get_child().get_style_context().add_class("ctrl")
+        menu.connect("clicked", self.on_menu)
+        heart = Gtk.Button(label=I_HEART)
+        heart.get_child().get_style_context().add_class("ctrl")
+        heart.connect("clicked", self.on_heart)
+        prev, self.card_play, nxt = self.transport(small=False)
+        controls.pack_start(menu, False, False, 0)
+        controls.pack_start(prev, False, False, 0)
+        controls.pack_start(self.card_play, False, False, 0)
+        controls.pack_start(nxt, False, False, 0)
+        controls.pack_start(heart, False, False, 0)
+        card.pack_start(controls, False, False, 4)
         return card
 
-    def ctrl_buttons(self, small):
+    def transport(self, small):
         prev = Gtk.Button(label=I_PREV)
-        self.play_btn = Gtk.Button(label=I_PLAY)
+        play = Gtk.Button(label=I_PLAY)
         nxt = Gtk.Button(label=I_NEXT)
         prev.connect("clicked", lambda _b: self.ctl("previous"))
-        self.play_btn.connect("clicked", lambda _b: self.ctl("play-pause"))
+        play.connect("clicked", lambda _b: self.ctl("play-pause"))
         nxt.connect("clicked", lambda _b: self.ctl("next"))
-        for b in (prev, self.play_btn, nxt):
-            b.get_child().get_style_context().add_class("ctrl" if not small else "small")
-        # keep both sets of play buttons in sync
-        self.play_btns = getattr(self, "play_btns", []) + [self.play_btn]
-        return [prev, self.play_btn, nxt]
+        for b in (prev, nxt):
+            b.get_child().get_style_context().add_class("small" if small else "ctrl")
+        if small:
+            play.get_child().get_style_context().add_class("cyan")
+        else:
+            play.get_style_context().add_class("play")
+            play.get_child().get_style_context().add_class("ctrl")
+        return prev, play, nxt
 
     # ---- actions -----------------------------------------------------------
     def ctl(self, action):
         threading.Thread(target=playerctl, args=(action,), daemon=True).start()
         GLib.timeout_add(250, self.refresh)
 
+    def on_menu(self, _b):
+        subprocess.Popen(["alacritty", "--class", "widget-music", "-e", "ncmpcpp"],
+                         start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def on_heart(self, _b):
+        if self.last_track:
+            threading.Thread(target=save_favorite, args=(self.last_track,), daemon=True).start()
+
     def on_pill_click(self, _w, event):
         if event.button == 1:
             self.set_expanded(not self.expanded)
         return False
+
+    def on_usr1(self):
+        self.set_expanded(not self.expanded)
+        return True
 
     def set_expanded(self, on):
         self.expanded = on
         self.stack.set_visible_child_name("card" if on else "pill")
         self.resize(W, H_CARD if on else H_PILL)
 
-    def on_usr1(self):
-        self.set_expanded(not self.expanded)
-        return True
+    def on_seek_press(self, *_a):
+        self.seeking = True
+        return False
 
     def on_seek_release(self, _w, _e):
         self.seeking = False
@@ -214,34 +256,28 @@ class Player(Gtk.Window):
         data = playerctl("metadata", "--format", fmt)
         if not data:
             self.pill_title.set_text("sin reproducción")
-            self.pill_icon.set_text(I_NOTE)
             self.card_title.set_text("sin reproducción")
             self.card_artist.set_text("")
-            self.card_head.set_text("")
-            self.play_btn.get_child().set_text(I_PLAY)
+            self.pill_play.get_child().set_text(I_PLAY)
+            self.card_play.get_child().set_text(I_PLAY)
             return True
 
-        name, status, artist, title, art_url, length = (data.split("|") + [""] * 6)[:6]
-        text = f"{artist} - {title}" if artist else title
-        self.pill_title.set_text(text)
+        _name, status, artist, title, art_url, length = (data.split("|") + [""] * 6)[:6]
+        self.last_track = f"{artist} - {title}" if artist else title
+        self.pill_title.set_text(self.last_track)
         self.card_title.set_text(title)
         self.card_artist.set_text(artist)
-        self.card_head.set_text(name.capitalize())
-        playing = status == "Playing"
-        for b in self.play_btns:
-            b.get_child().set_text(I_PAUSE if playing else I_PLAY)
-            b.get_child().get_style_context().remove_class("pink")
-        self.pill_icon.set_text(I_PAUSE if playing else I_PLAY)
-        self.pill_icon.get_style_context().add_class("cyan")
+        icon = I_PAUSE if status == "Playing" else I_PLAY
+        self.pill_play.get_child().set_text(icon)
+        self.card_play.get_child().set_text(icon)
 
         try:
             self.length_us = int(length or 0)
         except ValueError:
             self.length_us = 0
         if self.expanded:
-            pos = playerctl("position")
             try:
-                pos_us = float(pos) * 1_000_000
+                pos_us = float(playerctl("position")) * 1_000_000
             except ValueError:
                 pos_us = 0
             if self.length_us:
@@ -258,15 +294,9 @@ class Player(Gtk.Window):
             return
         self.current_art = url
         if url.startswith(("http://", "https://")):
-            self.art.clear()
-            self.art_pending = url
-            threading.Thread(target=self._download_art, args=(url,), daemon=True).start()
+            threading.Thread(target=lambda: GLib.idle_add(self._art_ready, url, fetch_art(url)), daemon=True).start()
         else:
             self.show_art(fetch_art(url))
-
-    def _download_art(self, url):
-        path = fetch_art(url)
-        GLib.idle_add(self._art_ready, url, path)
 
     def _art_ready(self, url, path):
         if url == self.current_art:

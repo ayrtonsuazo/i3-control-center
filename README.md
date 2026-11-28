@@ -60,3 +60,8 @@ Escape lo cierra.
 - Poner música en `~/Música`.
 - Reloj de texto (no hay `tty-clock` en Fedora).
 - Ajustar los colores de la barra a la referencia si hace falta.
+
+## Reproductor
+
+- Píldora arriba al centro. Pulsa el título de la barra o la píldora para expandirla.
+- Tarjeta: menú (abre ncmpcpp), anterior, play/pausa, siguiente y corazón. El corazón añade la canción actual a `~/.config/music-widget/favoritos.txt`.
