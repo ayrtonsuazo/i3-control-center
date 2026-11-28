@@ -35,7 +35,7 @@ D=~/Documentos/I3
 mkdir -p ~/.local/bin ~/.config/polybar/purple ~/.config/mpd ~/.config/cava ~/.config/i3
 
 cp $D/scripts/* ~/.local/bin/
-chmod +x ~/.local/bin/control-center.py ~/.local/bin/control-center-toggle.sh ~/.local/bin/widgets.sh ~/.local/bin/lock-screen
+chmod +x ~/.local/bin/control-center.py ~/.local/bin/control-center-toggle.sh ~/.local/bin/widgets.sh ~/.local/bin/lock-screen ~/.local/bin/music-widget.py ~/.local/bin/music-widget-launch.sh ~/.local/bin/screenshot-area.sh
 
 cp $D/polybar/purple/config.ini $D/polybar/purple/launch.sh ~/.config/polybar/purple/
 chmod +x ~/.config/polybar/purple/launch.sh

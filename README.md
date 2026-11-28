@@ -16,6 +16,8 @@ I3/
 │   └── launch.sh                 reinicia Polybar con el tema
 ├── scripts/
 │   ├── lock-screen               bloqueo con i3lock
+│   ├── music-widget.py           reproductor (píldora + tarjeta, playerctl)
+│   ├── music-widget-launch.sh    lanza el reproductor arriba al centro
 │   ├── screenshot-area.sh        captura de área: guarda y copia
 │   ├── control-center.py         centro de control (GTK3)
 │   ├── control-center-toggle.sh  abre o cierra el panel

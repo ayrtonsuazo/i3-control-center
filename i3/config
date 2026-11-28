@@ -57,6 +57,10 @@ bindsym F11 exec --no-startup-id flameshot gui
 for_window [title="^Control Center$"] floating enable, border pixel 1, move absolute position 1526px 40px
 bindsym $mod+c exec --no-startup-id ~/.local/bin/control-center.py
 
+# Music widget (pill that expands to a card), top center under the bar
+for_window [title="^widget-player$"] floating enable, border pixel 0, no_focus [title="^widget-player$"], move absolute position 790px 40px
+exec --no-startup-id ~/.local/bin/music-widget-launch.sh
+
 # Voxtype: Mod+t starts/stops dictation (text is typed where the cursor is)
 bindsym $mod+t exec --no-startup-id voxtype record toggle
 
