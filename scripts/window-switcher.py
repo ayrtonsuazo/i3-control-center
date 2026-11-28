@@ -318,7 +318,7 @@ class Switcher(Gtk.Window):
     def activate(self):
         if self.visible_now and self.entries:
             target = self.entries[self.index]["id"]
-            subprocess.Popen(["i3-msg", f"[con_id={target}] focus"],
+            subprocess.run(["i3-msg", f"[con_id={target}] focus"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.close_panel()
 
@@ -329,7 +329,7 @@ class Switcher(Gtk.Window):
         return True
 
     def on_close_clicked(self, _btn, con_id):
-        subprocess.Popen(["i3-msg", f"[con_id={con_id}] kill"],
+        subprocess.run(["i3-msg", f"[con_id={con_id}] kill"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.mru = [w for w in self.mru if w != con_id]
         GLib.timeout_add(400, self.refresh_after_close)

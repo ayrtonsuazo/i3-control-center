@@ -75,7 +75,7 @@ class Dictation(Gtk.Window):
         self.icon = Gtk.Label(label=I_REC)
         send = Gtk.Button(label=I_SEND)
         send.get_child().get_style_context().add_class("send")
-        send.connect("clicked", lambda _b: subprocess.Popen(["voxtype", "record", "stop"]))
+        send.connect("clicked", lambda _b: subprocess.run(["voxtype", "record", "stop"]))
         cancel = Gtk.Button(label=I_CANCEL)
         cancel.get_child().get_style_context().add_class("cancel")
         cancel.connect("clicked", self.on_cancel)
@@ -118,7 +118,7 @@ class Dictation(Gtk.Window):
         return True
 
     def on_cancel(self, _b):
-        subprocess.Popen(["voxtype", "record", "cancel"])
+        subprocess.run(["voxtype", "record", "cancel"])
         self.hide()
 
     # ---- position: bottom centre, placed before showing (no jump) ----------
