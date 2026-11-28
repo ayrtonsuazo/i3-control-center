@@ -16,7 +16,8 @@ import threading
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk  # noqa: E402
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 GLib.set_prgname("widget-switcher")
 
@@ -136,6 +137,8 @@ class Switcher(Gtk.Window):
         self.scroll.add(self.listbox)
         root.pack_start(self.scroll, True, True, 0)
 
+        self.mod_seen = False
+        GLib.timeout_add(60, self.watch_mod)
         self.seed_mru()
         threading.Thread(target=self.event_loop, daemon=True).start()
         threading.Thread(target=self.command_loop, daemon=True).start()
@@ -236,7 +239,25 @@ class Switcher(Gtk.Window):
             self.index = (self.index + step) % len(self.entries)
             self.highlight()
 
+    def mod_down(self):
+        """True while the Super (Mod4) key is held, read from the pointer device state."""
+        display = Gdk.Display.get_default()
+        root = Gdk.get_default_root_window()
+        _win, _x, _y, mask = root.get_device_position(display.get_default_seat().get_pointer())
+        return bool(mask & Gdk.ModifierType.MOD4_MASK)
+
+    def watch_mod(self):
+        """Closing the panel when Mod is released: works even if i3 misses the release binding."""
+        if self.visible_now:
+            down = self.mod_down()
+            if down:
+                self.mod_seen = True
+            elif self.mod_seen:
+                self.activate()
+        return True
+
     def open_panel(self):
+        self.mod_seen = False
         self.build_rows()
         screen = self.get_screen()
         self.set_default_size(W, -1)

@@ -97,7 +97,8 @@ exec --no-startup-id python3 ~/.local/bin/dictation-widget.py
 for_window [title="^widget-switcher$"] floating enable, border pixel 0, no_focus [title="^widget-switcher$"]
 bindsym $mod+Tab exec --no-startup-id ~/.local/bin/window-switcher-cmd.sh next
 bindsym $mod+Shift+Tab exec --no-startup-id ~/.local/bin/window-switcher-cmd.sh prev
-bindsym --release $mod exec --no-startup-id ~/.local/bin/window-switcher-cmd.sh activate
+bindsym --release Super_L exec --no-startup-id ~/.local/bin/window-switcher-cmd.sh activate
+bindsym --release Super_R exec --no-startup-id ~/.local/bin/window-switcher-cmd.sh activate
 exec --no-startup-id sh -c 'pgrep -f "[w]indow-switcher.py" >/dev/null || python3 ~/.local/bin/window-switcher.py'
 
 # Desktop portals (file dialogs for Flatpak apps such as Sublime Text)
