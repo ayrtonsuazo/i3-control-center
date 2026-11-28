@@ -252,10 +252,11 @@ mode "resize" {
         # back to normal: Enter or Escape or $mod+r
         bindsym Return mode "default"
         bindsym Escape mode "default"
-        bindsym $mod+r mode "default"
+        bindsym $mod+Ctrl+r mode "default"
 }
 
-bindsym $mod+r mode "resize"
+bindsym $mod+r exec --no-startup-id ~/.local/bin/session-refresh.sh
+bindsym $mod+Ctrl+r mode "resize"
 
 # class                 border  bground text    indicator child_border
 client.focused          #A0A0A0 #272727 #FFFFFF #A0A0A0   #A0A0A0
