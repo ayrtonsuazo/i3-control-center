@@ -53,6 +53,14 @@ Pon tu fondo de escritorio en `~/Imágenes/Wallpapers/fondo.png` (o cambia la ru
 cp ~/.config/i3/config ~/.config/i3/config.antes-del-proyecto
 ```
 
+## 3b. Trackpad (tocar para clic, dos dedos para clic derecho)
+
+```bash
+sudo cp ~/Documentos/I3/x11/30-touchpad.conf /etc/X11/xorg.conf.d/30-touchpad.conf
+```
+
+Cierra sesión y vuelve a entrar para que se aplique.
+
 ## 4. Servicios de usuario
 
 ```bash
