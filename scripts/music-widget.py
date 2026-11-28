@@ -200,7 +200,6 @@ class Player(Gtk.Window):
         if small:
             play.get_child().get_style_context().add_class("cyan")
         else:
-            play.get_style_context().add_class("play")
             play.get_child().get_style_context().add_class("ctrl")
         return prev, play, nxt
 
