@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Music widget for i3: a compact pill (title + controls) that expands into a
-rounded card with artwork, progress and controls. Uses playerctl (MPRIS)."""
+card with artwork, progress and controls. Uses playerctl (MPRIS)."""
 import hashlib
 import os
 import signal
@@ -18,8 +18,8 @@ GLib.set_prgname("widget-player")
 
 W = 340
 H_PILL = 40
-H_CARD = 410
-ART = 200
+H_CARD = 430
+ART = 230
 CACHE = os.path.expanduser("~/.cache/music-widget")
 FAVS = os.path.expanduser("~/.config/music-widget/favoritos.txt")
 
@@ -29,23 +29,22 @@ I_MENU, I_HEART = chr(0xF0C9), chr(0xF08A)
 I_NOTE = chr(0xF001)
 
 CSS = b"""
-window { background: transparent; }
+window { background-color: #2b2938; border: 1px solid #3a3750; }
 label, button { font-family: "Iosevka Nerd Font"; color: #d6d3e4; }
-.pill { background-color: #2b2938; border: 1px solid #3a3750; border-radius: 20px; }
-.card { background-color: #3a3750; border-radius: 22px; padding: 14px; }
-.title { font-size: 12pt; font-weight: bold; }
+.title { font-size: 11pt; font-weight: bold; }
 .artist { font-size: 9pt; color: #8e89a8; }
 .small { font-size: 8pt; color: #8e89a8; }
+.head { font-size: 8pt; color: #8e89a8; }
 .cyan { color: #6fc3c8; }
+.pink { color: #e5707a; }
 .ctrl { font-size: 14pt; }
 .play { background-color: #d6d3e4; border-radius: 50%; min-width: 52px; min-height: 52px; padding: 0; }
-.play label { color: #3a3750; font-size: 17pt; }
-.art { border-radius: 16px; }
-button { background: transparent; border: none; border-radius: 50%; padding: 4px 8px; box-shadow: none; }
-button:hover { background: #4a4766; }
-scale trough { background-color: #4a4766; border-radius: 4px; min-height: 4px; }
-scale highlight { background-color: #d6d3e4; border-radius: 4px; }
-scale slider { background-color: #d6d3e4; border-radius: 50%; min-width: 12px; min-height: 12px; margin: -4px 0; }
+.play label { color: #2b2938; font-size: 17pt; }
+button { background: transparent; border: none; border-radius: 0; padding: 4px 10px; box-shadow: none; }
+button:hover { background: #3a3750; }
+scale trough { background: #3a3750; border-radius: 0; min-height: 4px; }
+scale highlight { background: #9a8fd0; border-radius: 0; }
+scale slider { background: #e5707a; border-radius: 0; min-width: 10px; min-height: 10px; }
 """
 
 
@@ -103,15 +102,9 @@ class Player(Gtk.Window):
         self.connect("destroy", Gtk.main_quit)
         self.connect("key-press-event", lambda _w, e: self.destroy() if e.keyval == 0xFF1B else None)
 
-        screen = self.get_screen()
-        visual = screen.get_rgba_visual()
-        if visual is not None:
-            self.set_visual(visual)
-        self.set_app_paintable(True)
-
         provider = Gtk.CssProvider()
         provider.load_from_data(CSS)
-        Gtk.StyleContext.add_provider_for_screen(screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         self.expanded = False
         self.seeking = False
@@ -135,7 +128,6 @@ class Player(Gtk.Window):
     def build_pill(self):
         box = Gtk.EventBox()
         row = Gtk.Box(spacing=6)
-        row.get_style_context().add_class("pill")
         row.set_margin_start(10)
         row.set_margin_end(4)
         row.set_valign(Gtk.Align.CENTER)
@@ -154,16 +146,18 @@ class Player(Gtk.Window):
         return box
 
     def build_card(self):
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        card.get_style_context().add_class("card")
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        for side in ("top", "bottom", "start", "end"):
+            getattr(card, f"set_margin_{side}")(14)
+        self.card_head = label("", "head")
+        card.pack_start(self.card_head, False, False, 0)
         self.art = Gtk.Image()
         self.art.set_size_request(ART, ART)
-        self.art.get_style_context().add_class("art")
         card.pack_start(self.art, False, False, 0)
 
-        self.card_title = label("", "title", 0.0)
+        self.card_title = label("", "title")
         self.card_title.set_ellipsize(3)
-        self.card_artist = label("", "artist", 0.0)
+        self.card_artist = label("", "artist")
         self.card_artist.set_ellipsize(3)
         card.pack_start(self.card_title, False, False, 0)
         card.pack_start(self.card_artist, False, False, 0)
@@ -172,7 +166,7 @@ class Player(Gtk.Window):
         self.scale.set_draw_value(False)
         self.scale.connect("button-press-event", self.on_seek_press)
         self.scale.connect("button-release-event", self.on_seek_release)
-        card.pack_start(self.scale, False, False, 4)
+        card.pack_start(self.scale, False, False, 0)
 
         times = Gtk.Box()
         self.t_now = label("00:00", "small", 0.0)
@@ -181,7 +175,7 @@ class Player(Gtk.Window):
         times.pack_end(self.t_len, False, False, 0)
         card.pack_start(times, False, False, 0)
 
-        controls = Gtk.Box(spacing=4, halign=Gtk.Align.CENTER)
+        controls = Gtk.Box(spacing=4, homogeneous=True)
         menu = Gtk.Button(label=I_MENU)
         menu.get_child().get_style_context().add_class("ctrl")
         menu.connect("clicked", self.on_menu)
@@ -189,11 +183,8 @@ class Player(Gtk.Window):
         heart.get_child().get_style_context().add_class("ctrl")
         heart.connect("clicked", self.on_heart)
         prev, self.card_play, nxt = self.transport(small=False)
-        controls.pack_start(menu, False, False, 0)
-        controls.pack_start(prev, False, False, 0)
-        controls.pack_start(self.card_play, False, False, 0)
-        controls.pack_start(nxt, False, False, 0)
-        controls.pack_start(heart, False, False, 0)
+        for w in (menu, prev, self.card_play, nxt, heart):
+            controls.pack_start(w, True, True, 0)
         card.pack_start(controls, False, False, 4)
         return card
 
@@ -258,18 +249,21 @@ class Player(Gtk.Window):
             self.pill_title.set_text("sin reproducción")
             self.card_title.set_text("sin reproducción")
             self.card_artist.set_text("")
+            self.card_head.set_text("")
             self.pill_play.get_child().set_text(I_PLAY)
             self.card_play.get_child().set_text(I_PLAY)
             return True
 
-        _name, status, artist, title, art_url, length = (data.split("|") + [""] * 6)[:6]
+        name, status, artist, title, art_url, length = (data.split("|") + [""] * 6)[:6]
         self.last_track = f"{artist} - {title}" if artist else title
         self.pill_title.set_text(self.last_track)
+        self.card_head.set_text(name.capitalize())
         self.card_title.set_text(title)
         self.card_artist.set_text(artist)
         icon = I_PAUSE if status == "Playing" else I_PLAY
         self.pill_play.get_child().set_text(icon)
         self.card_play.get_child().set_text(icon)
+        self.pill_icon.set_text(icon)
 
         try:
             self.length_us = int(length or 0)
