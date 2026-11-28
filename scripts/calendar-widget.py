@@ -16,12 +16,12 @@ import time
 
 DATA_DIR = os.path.expanduser("~/.config/calendar-reminders")
 DATA_FILE = os.path.join(DATA_DIR, "reminders.json")
-W = 300
+W = 500
 
 I_PREV, I_NEXT, I_PLUS, I_TRASH = chr(0xF053), chr(0xF054), chr(0xF067), chr(0xF1F8)
 MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
           "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
-WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"]
+WEEKDAYS = ["D", "L", "M", "X", "J", "V", "S"]  # week starts on Sunday
 
 
 # ---------------------------------------------------------------- data ---
@@ -80,11 +80,14 @@ def run_window():
     window { background-color: #2b2938; border: 1px solid #3a3750; }
     label, button, entry { font-family: "Iosevka Nerd Font"; color: #d6d3e4; font-size: 10pt; }
     .head { color: #6fc3c8; font-weight: bold; font-size: 11pt; }
+    .dow { color: #e5707a; font-weight: bold; font-size: 9pt; }
+    .big { font-size: 44pt; }
     .muted { color: #8e89a8; font-size: 8pt; }
     .wk { color: #8e89a8; font-size: 8pt; }
     .today { color: #6fc3c8; font-weight: bold; }
     .dot { color: #e5707a; font-size: 6pt; }
-    .sel { background-color: #3a3750; }
+    .sel { background-color: #e5707a; }
+    .sel label { color: #2b2938; }
     .sep { background-color: #3a3750; min-height: 1px; }
     button { background: transparent; border: none; border-radius: 0; padding: 2px 6px; box-shadow: none; }
     button:hover { background: #3a3750; }
@@ -113,12 +116,44 @@ def run_window():
             today = datetime.date.today()
             self.year, self.month, self.selected = today.year, today.month, today
 
-            root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
             for side in ("top", "bottom", "start", "end"):
-                getattr(root, f"set_margin_{side}")(12)
+                getattr(root, f"set_margin_{side}")(14)
             self.add(root)
 
-            # month header
+            # left: selected day, its weekday and reminders
+            left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            left.set_size_request(190, -1)
+            self.dow = Gtk.Label(xalign=0)
+            self.dow.get_style_context().add_class("dow")
+            self.big = Gtk.Label(xalign=0)
+            self.big.get_style_context().add_class("big")
+            self.day_title = Gtk.Label(xalign=0)
+            self.day_title.get_style_context().add_class("muted")
+            left.pack_start(self.dow, False, False, 0)
+            left.pack_start(self.big, False, False, 0)
+            left.pack_start(self.day_title, False, False, 0)
+            self.list = Gtk.ListBox()
+            self.list.set_selection_mode(Gtk.SelectionMode.NONE)
+            left.pack_start(self.list, True, True, 0)
+            add = Gtk.Box(spacing=4)
+            self.time_entry = Gtk.Entry()
+            self.time_entry.set_placeholder_text("HH:MM")
+            self.time_entry.set_width_chars(5)
+            self.text_entry = Gtk.Entry()
+            self.text_entry.set_placeholder_text("recordatorio")
+            self.text_entry.set_hexpand(True)
+            self.text_entry.connect("activate", lambda _e: self.add_reminder())
+            plus = Gtk.Button(label=I_PLUS)
+            plus.connect("clicked", lambda _b: self.add_reminder())
+            add.pack_start(self.time_entry, False, False, 0)
+            add.pack_start(self.text_entry, True, True, 0)
+            add.pack_start(plus, False, False, 0)
+            left.pack_start(add, False, False, 0)
+            root.pack_start(left, False, False, 0)
+
+            # right: month header and grid
+            right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             head = Gtk.Box(spacing=4)
             prev = Gtk.Button(label=I_PREV)
             nxt = Gtk.Button(label=I_NEXT)
@@ -130,41 +165,14 @@ def run_window():
             head.pack_start(prev, False, False, 0)
             head.pack_start(self.title, True, True, 0)
             head.pack_end(nxt, False, False, 0)
-            root.pack_start(head, False, False, 0)
-
-            # weekday row + day grid
+            right.pack_start(head, False, False, 0)
             self.grid = Gtk.Grid(column_homogeneous=True, row_spacing=2, column_spacing=2)
             for i, d in enumerate(WEEKDAYS):
                 lbl = Gtk.Label(label=d)
                 lbl.get_style_context().add_class("wk")
                 self.grid.attach(lbl, i, 0, 1, 1)
-            root.pack_start(self.grid, False, False, 0)
-
-            root.pack_start(self.sep(), False, False, 4)
-
-            # selected day reminders
-            self.day_title = Gtk.Label(xalign=0)
-            self.day_title.get_style_context().add_class("muted")
-            root.pack_start(self.day_title, False, False, 0)
-            self.list = Gtk.ListBox()
-            self.list.set_selection_mode(Gtk.SelectionMode.NONE)
-            root.pack_start(self.list, False, False, 0)
-
-            # add reminder
-            add = Gtk.Box(spacing=4)
-            self.time_entry = Gtk.Entry()
-            self.time_entry.set_placeholder_text("HH:MM")
-            self.time_entry.set_width_chars(6)
-            self.text_entry = Gtk.Entry()
-            self.text_entry.set_placeholder_text("recordatorio")
-            self.text_entry.set_hexpand(True)
-            self.text_entry.connect("activate", lambda _e: self.add_reminder())
-            plus = Gtk.Button(label=I_PLUS)
-            plus.connect("clicked", lambda _b: self.add_reminder())
-            add.pack_start(self.time_entry, False, False, 0)
-            add.pack_start(self.text_entry, True, True, 0)
-            add.pack_start(plus, False, False, 0)
-            root.pack_start(add, False, False, 0)
+            right.pack_start(self.grid, False, False, 0)
+            root.pack_start(right, True, True, 0)
 
             self.refresh()
 
@@ -189,7 +197,7 @@ def run_window():
             items = load()
             with_reminders = {it["date"] for it in items if it.get("date")}
             today = datetime.date.today()
-            cal = calendar.Calendar(firstweekday=0)
+            cal = calendar.Calendar(firstweekday=6)
             for row, week in enumerate(cal.monthdayscalendar(self.year, self.month), start=1):
                 for col, day in enumerate(week):
                     if not day:
@@ -218,7 +226,9 @@ def run_window():
 
         # ---- reminders -----------------------------------------------------
         def refresh_day(self):
-            self.day_title.set_text(self.selected.strftime("%d %b %Y").lower())
+            self.dow.set_text(self.selected.strftime("%A").upper())
+            self.big.set_text(str(self.selected.day))
+            self.day_title.set_text(self.selected.strftime("%B %Y").lower())
             for child in self.list.get_children():
                 self.list.remove(child)
             items = sorted((it for it in load() if it.get("date") == self.selected.isoformat()),
@@ -243,7 +253,7 @@ def run_window():
                 self.list.add(row)
             if not items:
                 row = Gtk.ListBoxRow()
-                lbl = Gtk.Label(label="—", xalign=0)
+                lbl = Gtk.Label(label="Sin recordatorios", xalign=0)
                 lbl.get_style_context().add_class("muted")
                 row.add(lbl)
                 self.list.add(row)
