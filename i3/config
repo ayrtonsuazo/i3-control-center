@@ -89,6 +89,10 @@ exec --no-startup-id systemctl --user unset-environment WAYLAND_DISPLAY HYPRLAND
 for_window [title="^widget-calendar$"] floating enable, border pixel 0
 exec --no-startup-id python3 ~/.local/bin/calendar-widget.py --notify
 
+# Voxtype dictation widget: bottom centre, floating, never takes focus
+for_window [title="^widget-dictation$"] floating enable, border pixel 0, no_focus [title="^widget-dictation$"]
+exec --no-startup-id python3 ~/.local/bin/dictation-widget.py
+
 # Desktop portals (file dialogs for Flatpak apps such as Sublime Text)
 exec --no-startup-id systemctl --user start i3-session.target
 
