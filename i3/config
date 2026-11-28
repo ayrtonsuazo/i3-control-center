@@ -85,6 +85,10 @@ exec --no-startup-id dunst
 # Session environment for X11 (clear leftovers from Hyprland in the systemd user manager)
 exec --no-startup-id systemctl --user unset-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE && systemctl --user set-environment XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=i3 XDG_SESSION_DESKTOP=i3 DESKTOP_SESSION=i3 && systemctl --user restart voxtype.service
 
+# Calendar with reminders: floating under the bar icon; daemon shows due reminders
+for_window [title="^widget-calendar$"] floating enable, border pixel 0
+exec --no-startup-id python3 ~/.local/bin/calendar-widget.py --notify
+
 # Desktop portals (file dialogs for Flatpak apps such as Sublime Text)
 exec --no-startup-id systemctl --user start i3-session.target
 

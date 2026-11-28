@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""Calendar with reminders for i3.
+
+  calendar-widget.py            open the calendar (clicked from the bar icon)
+  calendar-widget.py --notify   background daemon: shows due reminders with notify-send
+
+Reminders live in ~/.config/calendar-reminders/reminders.json.
+"""
+import calendar
+import datetime
+import json
+import os
+import subprocess
+import sys
+import time
+
+DATA_DIR = os.path.expanduser("~/.config/calendar-reminders")
+DATA_FILE = os.path.join(DATA_DIR, "reminders.json")
+W = 300
+
+I_PREV, I_NEXT, I_PLUS, I_TRASH = chr(0xF053), chr(0xF054), chr(0xF067), chr(0xF1F8)
+MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+          "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"]
+
+
+# ---------------------------------------------------------------- data ---
+def load():
+    try:
+        with open(DATA_FILE, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return []
+
+
+def save(items):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = DATA_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(items, fh, ensure_ascii=False, indent=1)
+    os.replace(tmp, DATA_FILE)
+
+
+def due_at(item):
+    try:
+        return datetime.datetime.strptime(f"{item['date']} {item['time']}", "%Y-%m-%d %H:%M")
+    except (KeyError, ValueError):
+        return None
+
+
+# ------------------------------------------------------------- notifier ---
+def notifier_loop():
+    while True:
+        now = datetime.datetime.now()
+        items = load()
+        changed = False
+        for item in items:
+            when = due_at(item)
+            if when and not item.get("notified") and when <= now:
+                subprocess.run(["notify-send", "-u", "critical", "-a", "Recordatorio",
+                                "Recordatorio", f"{item['time']}  {item['text']}"],
+                               capture_output=True)
+                item["notified"] = True
+                changed = True
+        if changed:
+            save(items)
+        time.sleep(20)
+
+
+# ----------------------------------------------------------------- UI ----
+def run_window():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk
+
+    GLib.set_prgname("widget-calendar")
+
+    CSS = b"""
+    window { background-color: #2b2938; border: 1px solid #3a3750; }
+    label, button, entry { font-family: "Iosevka Nerd Font"; color: #d6d3e4; font-size: 10pt; }
+    .head { color: #6fc3c8; font-weight: bold; font-size: 11pt; }
+    .muted { color: #8e89a8; font-size: 8pt; }
+    .wk { color: #8e89a8; font-size: 8pt; }
+    .today { color: #6fc3c8; font-weight: bold; }
+    .dot { color: #e5707a; font-size: 6pt; }
+    .sel { background-color: #3a3750; }
+    .sep { background-color: #3a3750; min-height: 1px; }
+    button { background: transparent; border: none; border-radius: 0; padding: 2px 6px; box-shadow: none; }
+    button:hover { background: #3a3750; }
+    button.day { min-width: 34px; min-height: 26px; padding: 0; }
+    entry { background: #3a3750; border: none; border-radius: 0; padding: 4px 6px; }
+    .danger { color: #e5707a; }
+    """
+
+    class Calendar(Gtk.Window):
+        def __init__(self):
+            super().__init__(title="widget-calendar")
+            self.set_decorated(False)
+            self.set_keep_above(True)
+            self.set_skip_taskbar_hint(True)
+            self.set_default_size(W, -1)
+            self.connect("destroy", Gtk.main_quit)
+            self.connect("key-press-event", self.on_key)
+            self.connect("focus-in-event", self.on_focus_in)
+            self.connect("focus-out-event", self.on_focus_out)
+            self.had_focus = False
+
+            provider = Gtk.CssProvider()
+            provider.load_from_data(CSS)
+            Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider,
+                                                     Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            today = datetime.date.today()
+            self.year, self.month, self.selected = today.year, today.month, today
+
+            root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            for side in ("top", "bottom", "start", "end"):
+                getattr(root, f"set_margin_{side}")(12)
+            self.add(root)
+
+            # month header
+            head = Gtk.Box(spacing=4)
+            prev = Gtk.Button(label=I_PREV)
+            nxt = Gtk.Button(label=I_NEXT)
+            prev.connect("clicked", lambda _b: self.shift_month(-1))
+            nxt.connect("clicked", lambda _b: self.shift_month(1))
+            self.title = Gtk.Label(xalign=0.5)
+            self.title.get_style_context().add_class("head")
+            self.title.set_hexpand(True)
+            head.pack_start(prev, False, False, 0)
+            head.pack_start(self.title, True, True, 0)
+            head.pack_end(nxt, False, False, 0)
+            root.pack_start(head, False, False, 0)
+
+            # weekday row + day grid
+            self.grid = Gtk.Grid(column_homogeneous=True, row_spacing=2, column_spacing=2)
+            for i, d in enumerate(WEEKDAYS):
+                lbl = Gtk.Label(label=d)
+                lbl.get_style_context().add_class("wk")
+                self.grid.attach(lbl, i, 0, 1, 1)
+            root.pack_start(self.grid, False, False, 0)
+
+            root.pack_start(self.sep(), False, False, 4)
+
+            # selected day reminders
+            self.day_title = Gtk.Label(xalign=0)
+            self.day_title.get_style_context().add_class("muted")
+            root.pack_start(self.day_title, False, False, 0)
+            self.list = Gtk.ListBox()
+            self.list.set_selection_mode(Gtk.SelectionMode.NONE)
+            root.pack_start(self.list, False, False, 0)
+
+            # add reminder
+            add = Gtk.Box(spacing=4)
+            self.time_entry = Gtk.Entry()
+            self.time_entry.set_placeholder_text("HH:MM")
+            self.time_entry.set_width_chars(6)
+            self.text_entry = Gtk.Entry()
+            self.text_entry.set_placeholder_text("recordatorio")
+            self.text_entry.set_hexpand(True)
+            self.text_entry.connect("activate", lambda _e: self.add_reminder())
+            plus = Gtk.Button(label=I_PLUS)
+            plus.connect("clicked", lambda _b: self.add_reminder())
+            add.pack_start(self.time_entry, False, False, 0)
+            add.pack_start(self.text_entry, True, True, 0)
+            add.pack_start(plus, False, False, 0)
+            root.pack_start(add, False, False, 0)
+
+            self.refresh()
+
+        @staticmethod
+        def sep():
+            box = Gtk.Box()
+            box.get_style_context().add_class("sep")
+            return box
+
+        # ---- calendar ------------------------------------------------------
+        def shift_month(self, step):
+            m = self.month + step
+            self.year += (m - 1) // 12
+            self.month = (m - 1) % 12 + 1
+            self.refresh()
+
+        def refresh(self):
+            self.title.set_text(f"{MONTHS[self.month - 1]} {self.year}")
+            for child in self.grid.get_children():
+                if self.grid.child_get_property(child, "top-attach") > 0:
+                    self.grid.remove(child)
+            items = load()
+            with_reminders = {it["date"] for it in items if it.get("date")}
+            today = datetime.date.today()
+            cal = calendar.Calendar(firstweekday=0)
+            for row, week in enumerate(cal.monthdayscalendar(self.year, self.month), start=1):
+                for col, day in enumerate(week):
+                    if not day:
+                        self.grid.attach(Gtk.Label(label=""), col, row, 1, 1)
+                        continue
+                    date = datetime.date(self.year, self.month, day)
+                    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                    btn = Gtk.Button(label=str(day))
+                    btn.get_style_context().add_class("day")
+                    if date == today:
+                        btn.get_child().get_style_context().add_class("today")
+                    if date == self.selected:
+                        btn.get_style_context().add_class("sel")
+                    btn.connect("clicked", self.on_day, date)
+                    box.pack_start(btn, True, True, 0)
+                    dot = Gtk.Label(label="●" if date.isoformat() in with_reminders else " ")
+                    dot.get_style_context().add_class("dot")
+                    box.pack_start(dot, False, False, 0)
+                    self.grid.attach(box, col, row, 1, 1)
+            self.grid.show_all()
+            self.refresh_day()
+
+        def on_day(self, _b, date):
+            self.selected = date
+            self.refresh()
+
+        # ---- reminders -----------------------------------------------------
+        def refresh_day(self):
+            self.day_title.set_text(self.selected.strftime("%d %b %Y").lower())
+            for child in self.list.get_children():
+                self.list.remove(child)
+            items = sorted((it for it in load() if it.get("date") == self.selected.isoformat()),
+                           key=lambda it: it.get("time", ""))
+            for it in items:
+                row = Gtk.ListBoxRow()
+                box = Gtk.Box(spacing=8)
+                t = Gtk.Label(label=it.get("time", ""), xalign=0)
+                t.get_style_context().add_class("head")
+                txt = Gtk.Label(label=it.get("text", ""), xalign=0)
+                txt.set_ellipsize(3)
+                txt.set_hexpand(True)
+                if it.get("notified"):
+                    txt.get_style_context().add_class("muted")
+                trash = Gtk.Button(label=I_TRASH)
+                trash.get_child().get_style_context().add_class("danger")
+                trash.connect("clicked", lambda _b, iid=it.get("id"): self.delete_reminder(iid))
+                box.pack_start(t, False, False, 0)
+                box.pack_start(txt, True, True, 0)
+                box.pack_end(trash, False, False, 0)
+                row.add(box)
+                self.list.add(row)
+            if not items:
+                row = Gtk.ListBoxRow()
+                lbl = Gtk.Label(label="—", xalign=0)
+                lbl.get_style_context().add_class("muted")
+                row.add(lbl)
+                self.list.add(row)
+            self.list.show_all()
+
+        def add_reminder(self):
+            text = self.text_entry.get_text().strip()
+            when = self.time_entry.get_text().strip()
+            try:
+                datetime.datetime.strptime(when, "%H:%M")
+            except ValueError:
+                return
+            if not text:
+                return
+            items = load()
+            new_id = max([it.get("id", 0) for it in items] + [0]) + 1
+            items.append({"id": new_id, "date": self.selected.isoformat(), "time": when,
+                          "text": text, "notified": False})
+            save(items)
+            self.text_entry.set_text("")
+            self.time_entry.set_text("")
+            self.refresh()
+
+        def delete_reminder(self, item_id):
+            save([it for it in load() if it.get("id") != item_id])
+            self.refresh()
+
+        # ---- window behaviour ---------------------------------------------
+        def on_key(self, _w, event):
+            if event.keyval == 0xFF1B:
+                Gtk.main_quit()
+
+        def on_focus_in(self, *_a):
+            self.had_focus = True
+            return False
+
+        def on_focus_out(self, *_a):
+            # Leaving the calendar (click elsewhere or switching workspace) closes it.
+            if self.had_focus:
+                GLib.timeout_add(250, self.maybe_close)
+            return False
+
+        def maybe_close(self):
+            if not any(w.is_active() for w in Gtk.Window.list_toplevels()):
+                Gtk.main_quit()
+            return False
+
+        def pointer_x(self):
+            _screen, px, _py = Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
+            screen_w = self.get_screen().get_width()
+            return max(4, min(px - W // 2, screen_w - W - 4))
+
+    win = Calendar()
+    win.move(win.pointer_x(), 40)  # placed before mapping: no jump from the centre
+    win.show_all()
+    win.present()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    if "--notify" in sys.argv:
+        notifier_loop()
+    else:
+        run_window()
