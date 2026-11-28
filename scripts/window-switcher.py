@@ -21,9 +21,11 @@ from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 GLib.set_prgname("widget-switcher")
 
-W = 600
-ROW_H = 40
-MAX_ROWS = 10
+W = 620
+TILE = 118
+ICON = 56
+COLS = 5
+MAX_ROWS = 15
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 FIFO = os.path.join(RUNTIME, "window-switcher.fifo")
 IGNORE_CLASSES = {"Polybar", "i3bar"}
@@ -33,17 +35,12 @@ I_CLOSE = chr(0xF00D)
 
 CSS = f"""
 window {{ background-color: {PALETTE['bg']}; border: 1px solid {PALETTE['border']}; }}
-label, button {{ font-family: "Iosevka Nerd Font"; color: {PALETTE['fg']}; font-size: 11pt; }}
-.cls {{ color: {PALETTE['cyan']}; font-weight: bold; }}
-.title {{ color: {PALETTE['muted']}; font-size: 9pt; }}
-.ws {{ color: {PALETTE['muted']}; font-size: 9pt; }}
-.close {{ color: {PALETTE['pink']}; }}
-.sel {{ background-color: {PALETTE['sel']}; }}
-row {{ background: transparent; padding: 4px 8px; }}
-row:hover {{ background-color: {PALETTE['sel']}; }}
-list, listbox {{ background: transparent; }}
-button {{ background: transparent; border: none; border-radius: 0; padding: 2px 8px; box-shadow: none; }}
-button:hover {{ background: #4a4766; }}
+label {{ font-family: "Iosevka Nerd Font"; color: {PALETTE['fg']}; font-size: 9pt; }}
+.tile {{ background: transparent; border: 1px solid transparent; border-radius: 0; padding: 8px 4px 4px 4px; }}
+.tile.sel {{ background-color: {PALETTE['sel']}; border-color: {PALETTE['cyan']}; }}
+.name {{ color: {PALETTE['muted']}; }}
+.close {{ color: {PALETTE['pink']}; background: transparent; border: none; padding: 0 4px; font-family: "Iosevka Nerd Font"; }}
+.close:hover {{ background: #4a4766; }}
 """
 
 
@@ -104,6 +101,47 @@ def list_windows():
     return found
 
 
+_ICON_CACHE = {}
+
+
+def app_icon_name(cls):
+    """Icon name for a window class: from its .desktop file, else a generic icon."""
+    if cls in _ICON_CACHE:
+        return _ICON_CACHE[cls]
+    name = None
+    theme = Gtk.IconTheme.get_default()
+    dirs = ["/usr/share/applications", os.path.expanduser("~/.local/share/applications"),
+            "/var/lib/flatpak/exports/share/applications",
+            os.path.expanduser("~/.local/share/flatpak/exports/share/applications")]
+    low = cls.lower()
+    for d in dirs:
+        if not os.path.isdir(d):
+            continue
+        for fname in os.listdir(d):
+            if not fname.endswith(".desktop"):
+                continue
+            path = os.path.join(d, fname)
+            try:
+                with open(path, encoding="utf-8", errors="ignore") as fh:
+                    text = fh.read()
+            except OSError:
+                continue
+            wm = next((l.split("=", 1)[1].strip() for l in text.splitlines()
+                       if l.startswith("StartupWMClass=")), "")
+            if wm.lower() == low or fname[:-8].lower().endswith(low):
+                icon = next((l.split("=", 1)[1].strip() for l in text.splitlines()
+                             if l.startswith("Icon=")), "")
+                if icon:
+                    name = icon
+                    break
+        if name:
+            break
+    if not name or not theme.has_icon(name):
+        name = low if theme.has_icon(low) else "application-x-executable"
+    _ICON_CACHE[cls] = name
+    return name
+
+
 # ------------------------------------------------------------------- UI ----
 class Switcher(Gtk.Window):
     def __init__(self):
@@ -125,17 +163,13 @@ class Switcher(Gtk.Window):
         self.index = 0
         self.visible_now = False
 
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         for side in ("top", "bottom", "start", "end"):
-            getattr(root, f"set_margin_{side}")(10)
-        self.add(root)
-        self.listbox = Gtk.ListBox()
-        self.listbox.set_selection_mode(Gtk.SelectionMode.NONE)
-        self.listbox.connect("row-activated", self.on_row_clicked)
-        self.scroll = Gtk.ScrolledWindow()
-        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        self.scroll.add(self.listbox)
-        root.pack_start(self.scroll, True, True, 0)
+            getattr(self.root, f"set_margin_{side}")(12)
+        self.add(self.root)
+        self.grid = Gtk.Grid(column_spacing=8, row_spacing=8, column_homogeneous=True)
+        self.root.pack_start(self.grid, True, True, 0)
+        self.tiles = []
 
         self.mod_seen = False
         GLib.timeout_add(60, self.watch_mod)
@@ -196,39 +230,45 @@ class Switcher(Gtk.Window):
         order = [wid for wid in self.mru if wid in wins]
         order += [wid for wid in wins if wid not in order]
         self.entries = [wins[wid] for wid in order][:MAX_ROWS]
-        for child in self.listbox.get_children():
-            self.listbox.remove(child)
-        for entry in self.entries:
-            row = Gtk.ListBoxRow()
-            row.entry_id = entry["id"]
-            box = Gtk.Box(spacing=10)
-            cls = Gtk.Label(label=entry["cls"], xalign=0)
-            cls.get_style_context().add_class("cls")
-            cls.set_size_request(150, -1)
-            title = Gtk.Label(label=entry["title"], xalign=0)
-            title.get_style_context().add_class("title")
-            title.set_ellipsize(3)
-            title.set_hexpand(True)
-            ws = Gtk.Label(label=entry["ws"])
-            ws.get_style_context().add_class("ws")
-            close = Gtk.Button(label=I_CLOSE)
-            close.get_child().get_style_context().add_class("close")
-            close.connect("clicked", self.on_close_clicked, entry["id"])
-            box.pack_start(cls, False, False, 0)
-            box.pack_start(title, True, True, 0)
-            box.pack_start(ws, False, False, 0)
-            box.pack_end(close, False, False, 0)
-            row.add(box)
-            self.listbox.add(row)
-        self.listbox.show_all()
-        rows = max(1, min(len(self.entries), MAX_ROWS))
-        self.scroll.set_size_request(-1, rows * ROW_H)
+        for child in self.grid.get_children():
+            self.grid.remove(child)
+        self.tiles = []
+        for n, entry in enumerate(self.entries):
+            tile = self.make_tile(entry, n)
+            self.tiles.append(tile)
+            self.grid.attach(tile, n % COLS, n // COLS, 1, 1)
+        self.grid.show_all()
         self.index = 1 if len(self.entries) > 1 else 0
         self.highlight()
 
+    def make_tile(self, entry, n):
+        box = Gtk.EventBox()
+        box.set_visible_window(False)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        inner.get_style_context().add_class("tile")
+        inner.set_size_request(TILE, TILE)
+        head = Gtk.Box()
+        head.pack_start(Gtk.Box(), True, True, 0)
+        close = Gtk.Button(label=I_CLOSE)
+        close.get_style_context().add_class("close")
+        close.connect("clicked", self.on_close_clicked, entry["id"])
+        head.pack_end(close, False, False, 0)
+        image = Gtk.Image.new_from_icon_name(app_icon_name(entry["cls"]), Gtk.IconSize.DIALOG)
+        image.set_pixel_size(ICON)
+        name = Gtk.Label(label=entry["cls"])
+        name.get_style_context().add_class("name")
+        name.set_ellipsize(3)
+        name.set_max_width_chars(12)
+        inner.pack_start(head, False, False, 0)
+        inner.pack_start(image, False, False, 0)
+        inner.pack_start(name, False, False, 0)
+        box.add(inner)
+        box.connect("button-press-event", self.on_tile_pressed, n)
+        return box
+
     def highlight(self):
-        for i, row in enumerate(self.listbox.get_children()):
-            ctx = row.get_style_context()
+        for i, tile in enumerate(self.tiles):
+            ctx = tile.get_child().get_style_context()
             if i == self.index:
                 ctx.add_class("sel")
             else:
@@ -260,10 +300,13 @@ class Switcher(Gtk.Window):
         self.mod_seen = False
         self.build_rows()
         screen = self.get_screen()
-        self.set_default_size(W, -1)
-        x = max(0, (screen.get_width() - W) // 2)
-        rows = max(1, min(len(self.entries), MAX_ROWS))
-        y = max(0, (screen.get_height() - (rows * ROW_H + 40)) // 2)
+        cols = max(1, min(len(self.entries), COLS))
+        rows = max(1, -(-len(self.entries) // COLS))
+        width = cols * TILE + (cols - 1) * 8 + 24
+        height = rows * (TILE + 8) + 24
+        self.set_default_size(width, height)
+        x = max(0, (screen.get_width() - width) // 2)
+        y = max(0, (screen.get_height() - height) // 2)
         self.move(x, y)
         self.show_all()
         self.visible_now = True
@@ -279,9 +322,11 @@ class Switcher(Gtk.Window):
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.close_panel()
 
-    def on_row_clicked(self, _lb, row):
-        self.index = self.listbox.get_children().index(row)
-        self.activate()
+    def on_tile_pressed(self, _box, event, n):
+        if event.button == 1:
+            self.index = n
+            self.activate()
+        return True
 
     def on_close_clicked(self, _btn, con_id):
         subprocess.Popen(["i3-msg", f"[con_id={con_id}] kill"],
