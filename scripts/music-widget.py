@@ -123,6 +123,7 @@ class Player(Gtk.Window):
         GLib.timeout_add(1000, self.refresh)
         # SIGUSR1 (sent by music-widget-open.sh) expands/collapses the card
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.on_usr1)
+        self.connect("focus-out-event", self.on_focus_out)
 
     # ---- layouts -----------------------------------------------------------
     def build_pill(self):
@@ -221,6 +222,17 @@ class Player(Gtk.Window):
             self.set_expanded(not self.expanded)
         return False
 
+    def on_focus_out(self, *_a):
+        # Clicking elsewhere collapses the card back to the pill
+        if self.expanded:
+            GLib.timeout_add(250, self.maybe_collapse)
+        return False
+
+    def maybe_collapse(self):
+        if self.expanded and not any(w.is_active() for w in Gtk.Window.list_toplevels()):
+            self.set_expanded(False)
+        return False
+
     def on_usr1(self):
         self.set_expanded(not self.expanded)
         return True
@@ -229,6 +241,8 @@ class Player(Gtk.Window):
         self.expanded = on
         self.stack.set_visible_child_name("card" if on else "pill")
         self.resize(W, H_CARD if on else H_PILL)
+        if on:
+            self.present()
 
     def on_seek_press(self, *_a):
         self.seeking = True

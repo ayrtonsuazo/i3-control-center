@@ -145,6 +145,9 @@ class ControlCenter(Gtk.Window):
         self.set_resizable(False)
         self.connect("destroy", Gtk.main_quit)
         self.connect("key-press-event", self.on_key)
+        self.connect("focus-in-event", self.on_focus_in)
+        self.connect("focus-out-event", self.on_focus_out)
+        self.had_focus = False
         self.guard = True  # ignore switch/slider signals while syncing with the system
 
         provider = Gtk.CssProvider()
@@ -251,6 +254,23 @@ class ControlCenter(Gtk.Window):
             row.add(box)
             lb.add(row)
         lb.show_all()
+
+    def on_focus_in(self, *_a):
+        self.had_focus = True
+        return False
+
+    def on_focus_out(self, *_a):
+        if not self.had_focus:
+            return False
+        # Close when the user clicks elsewhere; wait a moment so that opening a
+        # dialog (password, confirmation) does not count as leaving the panel.
+        GLib.timeout_add(250, self.maybe_close)
+        return False
+
+    def maybe_close(self):
+        if not any(w.is_active() for w in Gtk.Window.list_toplevels()):
+            Gtk.main_quit()
+        return False
 
     def on_key(self, _w, event):
         if event.keyval == 0xFF1B:
@@ -409,4 +429,5 @@ def run_quiet(cmd):
 if __name__ == "__main__":
     win = ControlCenter()
     win.show_all()
+    win.present()
     Gtk.main()
