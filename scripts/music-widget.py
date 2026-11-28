@@ -225,6 +225,12 @@ class Player(Gtk.Window):
             self.set_expanded(not self.expanded)
         return False
 
+    def pointer_x(self):
+        """Left edge that centres the card under the pointer (the bar title click)."""
+        _screen, px, _py = Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
+        screen_w = self.get_screen().get_width()
+        return max(4, min(px - W // 2, screen_w - W - 4))
+
     def place_under_pointer(self):
         """Centre the card under the pointer (where the bar title was clicked)."""
         display = Gdk.Display.get_default()
@@ -341,7 +347,7 @@ class Player(Gtk.Window):
 if __name__ == "__main__":
     win = Player()
     win.set_expanded(True)  # opened from the bar title as a card
+    win.move(win.pointer_x(), 40)  # position before mapping: no jump from the centre
     win.show_all()
     win.present()
-    GLib.timeout_add(250, win.place_under_pointer)
     Gtk.main()
