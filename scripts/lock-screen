@@ -1,3 +1,23 @@
 #!/usr/bin/env bash
-# Lock the screen with i3lock (used by Mod+Shift+x and before suspend).
-exec i3lock -c 2b2938
+# Lock screen: blurred wallpaper with big clock and date, drawn fresh at every lock.
+# i3lock draws the password indicator in the centre.
+set -e
+FONT="$HOME/.local/share/fonts/grayblocks/iosevka_nerd_font.ttf"
+WP="$HOME/Imágenes/Wallpapers/02-engine-cluster.png"
+CACHE="$HOME/.cache/lock"
+mkdir -p "$CACHE"
+OUT="$CACHE/lock.png"
+RES=$(xrandr 2>/dev/null | awk '/ connected primary/{split($4,a,"+"); print a[1]; exit}')
+RES=${RES:-1920x1200}
+W=${RES%x*}; H=${RES#*x}
+BAT=$(cat /sys/class/power_supply/BAT0/capacity 2>/dev/null || echo "")
+magick "$WP" -resize "${W}x${H}^" -gravity center -extent "${W}x${H}" \
+  -blur 0x18 -brightness-contrast -45x-5 \
+  \( -size "${W}x${H}" gradient:'#00000000-#000000aa' \) -composite \
+  -font "$FONT" -fill '#f2ebe0' \
+  -gravity north -pointsize 200 \
+  -annotate +0+60 "$(date +%H)" -annotate +0+245 "$(date +%M)" \
+  -pointsize 40 -annotate +0+410 "$(date '+%d %b %A')" \
+  -gravity south-east -pointsize 26 -annotate +40+30 "${BAT:+$BAT%}" \
+  "$OUT"
+exec /usr/bin/i3lock -n -f -i "$OUT"
