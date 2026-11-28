@@ -20,6 +20,7 @@ I3/
 │   ├── music-widget-launch.sh    lanza el reproductor arriba al centro
 │   ├── music-widget-open.sh      clic en el título de la barra: abre o expande
 │   ├── system-widget.py          rendimiento, memoria, GPU y perfil de energía
+│   ├── system-widget-toggle.sh   muestra u oculta el widget de rendimiento
 │   ├── screenshot-area.sh        captura de área: guarda y copia
 │   ├── control-center.py         centro de control (GTK3)
 │   ├── control-center-toggle.sh  abre o cierra el panel
@@ -69,4 +70,4 @@ Escape lo cierra.
 
 ## Estado del sistema y energía
 
-Widget arriba a la derecha con CPU, temperatura, memoria, swap y GPU, y tres botones para el perfil de energía (ahorro, normal, potencia) mediante `powerprofilesctl`.
+Se muestra u oculta al pulsar la batería o la memoria de la barra. Widget arriba a la derecha con CPU, temperatura, memoria, swap y GPU, y tres botones para el perfil de energía (ahorro, normal, potencia) mediante `powerprofilesctl`.

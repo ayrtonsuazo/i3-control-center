@@ -3,6 +3,7 @@
 power profile (power-saver / balanced / performance) switch."""
 import os
 import re
+import signal
 import subprocess
 
 import gi
@@ -206,6 +207,8 @@ class Widget(Gtk.Window):
 
         self.refresh()
         GLib.timeout_add(2000, self.refresh)
+        # SIGUSR1 (sent by system-widget-toggle.sh) shows/hides the widget
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.on_toggle)
 
     @staticmethod
     def sep():
@@ -241,6 +244,13 @@ class Widget(Gtk.Window):
         return val, pb
 
     # ---- actions ----------------------------------------------------------
+    def on_toggle(self):
+        if self.get_visible():
+            self.hide()
+        else:
+            self.show_all()
+        return True
+
     def on_profile(self, _b, key):
         sh(["powerprofilesctl", "set", key])
         self.refresh()
