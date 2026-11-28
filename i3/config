@@ -58,7 +58,7 @@ for_window [title="^Control Center$"] floating enable, border pixel 1, move abso
 bindsym $mod+c exec --no-startup-id ~/.local/bin/control-center.py
 
 # System widget (performance and power profile), top right under the bar
-for_window [title="^widget-system$"] floating enable, border pixel 0, no_focus [title="^widget-system$"], move absolute position 1600px 40px
+for_window [title="^widget-system$"] floating enable, border pixel 0, move absolute position 1600px 40px
 exec --no-startup-id python3 ~/.local/bin/system-widget.py
 
 # Music widget (pill that expands to a card), top center under the bar

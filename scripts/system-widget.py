@@ -205,6 +205,7 @@ class Widget(Gtk.Window):
         self.profile_name = label("", "sub", 0.5)
         root.pack_start(self.profile_name, False, False, 0)
 
+        self.connect("focus-out-event", self.on_focus_out)
         self.refresh()
         GLib.timeout_add(2000, self.refresh)
         # SIGUSR1 (sent by system-widget-toggle.sh) shows/hides the widget
@@ -244,11 +245,17 @@ class Widget(Gtk.Window):
         return val, pb
 
     # ---- actions ----------------------------------------------------------
+    def on_focus_out(self, *_a):
+        # Clicking anywhere else hides the widget
+        self.hide()
+        return False
+
     def on_toggle(self):
         if self.get_visible():
             self.hide()
         else:
             self.show_all()
+            self.present()
         return True
 
     def on_profile(self, _b, key):
