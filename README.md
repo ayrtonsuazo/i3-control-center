@@ -16,6 +16,7 @@ I3/
 │   └── launch.sh                 reinicia Polybar con el tema
 ├── scripts/
 │   ├── lock-screen               bloqueo con i3lock
+│   ├── screenshot-area.sh        captura de área: guarda y copia
 │   ├── control-center.py         centro de control (GTK3)
 │   ├── control-center-toggle.sh  abre o cierra el panel
 │   └── widgets.sh                widgets flotantes: fetch, reloj, música, cava

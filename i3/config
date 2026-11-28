@@ -60,8 +60,8 @@ bindsym $mod+c exec --no-startup-id ~/.local/bin/control-center.py
 # Voxtype: Mod+t starts/stops dictation (text is typed where the cursor is)
 bindsym $mod+t exec --no-startup-id voxtype record toggle
 
-# Print: select an area with maim and copy it to the clipboard (needs xclip)
-bindsym Print exec --no-startup-id sh -c 'maim -s | xclip -selection clipboard -t image/png'
+# Print: select an area, save to ~/Imágenes/Screenshots and copy to clipboard
+bindsym Print exec --no-startup-id ~/.local/bin/screenshot-area.sh
 
 # Screen brightness
 bindsym F6 exec --no-startup-id brightnessctl -d intel_backlight set 5%-
