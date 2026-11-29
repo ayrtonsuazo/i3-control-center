@@ -449,7 +449,9 @@ bar_delimiter = 59
     def show_art(self, path):
         if path and os.path.exists(path):
             try:
-                pix = GdkPixbuf.Pixbuf.new_from_file_at_size(path, ART, ART)
+                src = GdkPixbuf.Pixbuf.new_from_file(path)
+                # small covers (Firefox sends 60 px) are scaled with the highest-quality filter
+                pix = src.scale_simple(ART, ART, GdkPixbuf.InterpType.HYPER)
                 self.art.set_from_pixbuf(pix)
                 return
             except GLib.Error:
