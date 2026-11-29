@@ -19,8 +19,9 @@ GLib.set_prgname("widget-player")
 
 W = 340
 H_PILL = 40
-H_CARD = 430
-ART = 230
+CARD_W = 440
+CARD_H = 196
+ART = 170  # square artwork on the left of the card
 CACHE = os.path.expanduser("~/.cache/music-widget")
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 CAVA_FIFO = os.path.join(RUNTIME, "music-widget-cava.fifo")
@@ -172,15 +173,15 @@ class Player(Gtk.Window):
         return box
 
     def build_card(self):
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        """Horizontal card: artwork on the left; title, artist, progress and controls on the right."""
+        card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
         for side in ("top", "bottom", "start", "end"):
-            getattr(card, f"set_margin_{side}")(14)
-        self.card_head = label("", "head")
-        card.pack_start(self.card_head, False, False, 0)
+            getattr(card, f"set_margin_{side}")(12)
+
         self.art = Gtk.Image()
         self.art.set_size_request(ART, ART)
         overlay = Gtk.Overlay()
-        overlay.set_halign(Gtk.Align.CENTER)  # same width as the artwork, not the whole card
+        overlay.set_valign(Gtk.Align.CENTER)
         overlay.add(self.art)
         self.viz = Gtk.DrawingArea()
         self.viz.set_size_request(ART, ART)
@@ -189,37 +190,42 @@ class Player(Gtk.Window):
         overlay.set_overlay_pass_through(self.viz, True)
         card.pack_start(overlay, False, False, 0)
 
-        self.card_title = label("", "title")
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        right.set_hexpand(True)
+        right.set_valign(Gtk.Align.CENTER)
+        self.card_head = label("", "head", 1.0)
+        right.pack_start(self.card_head, False, False, 0)
+        self.card_title = label("", "title", 0.0)
         self.card_title.set_ellipsize(3)
-        self.card_artist = label("", "artist")
+        self.card_artist = label("", "artist", 0.0)
         self.card_artist.set_ellipsize(3)
-        card.pack_start(self.card_title, False, False, 0)
-        card.pack_start(self.card_artist, False, False, 0)
+        right.pack_start(self.card_title, False, False, 0)
+        right.pack_start(self.card_artist, False, False, 0)
 
         self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 1)
         self.scale.set_draw_value(False)
         self.scale.connect("button-press-event", self.on_seek_press)
         self.scale.connect("button-release-event", self.on_seek_release)
-        card.pack_start(self.scale, False, False, 0)
+        right.pack_start(self.scale, False, False, 2)
 
         times = Gtk.Box()
         self.t_now = label("00:00", "small", 0.0)
         self.t_len = label("--:--", "small", 1.0)
         times.pack_start(self.t_now, True, True, 0)
         times.pack_end(self.t_len, False, False, 0)
-        card.pack_start(times, False, False, 0)
+        right.pack_start(times, False, False, 0)
 
-        controls = Gtk.Box(spacing=4, homogeneous=True)
-        menu = Gtk.Button(label=I_MENU)
-        menu.get_child().get_style_context().add_class("ctrl")
-        menu.connect("clicked", self.on_menu)
+        controls = Gtk.Box(spacing=6)
+        prev, self.card_play, nxt = self.transport(small=False)
         heart = Gtk.Button(label=I_HEART)
         heart.get_child().get_style_context().add_class("ctrl")
         heart.connect("clicked", self.on_heart)
-        prev, self.card_play, nxt = self.transport(small=False)
-        for w in (menu, prev, self.card_play, nxt, heart):
-            controls.pack_start(w, True, True, 0)
-        card.pack_start(controls, False, False, 4)
+        for w in (prev, self.card_play, nxt):
+            controls.pack_start(w, False, False, 0)
+        controls.pack_end(heart, False, False, 0)
+        right.pack_start(controls, False, False, 2)
+
+        card.pack_start(right, True, True, 0)
         return card
 
     def transport(self, small):
@@ -318,7 +324,8 @@ bar_delimiter = 59
         """Left edge that centres the card under the pointer (the bar title click)."""
         _screen, px, _py = Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
         screen_w = self.get_screen().get_width()
-        return max(4, min(px - W // 2, screen_w - W - 4))
+        width = CARD_W if self.expanded else W
+        return max(4, min(px - width // 2, screen_w - width - 4))
 
     def place_under_pointer(self):
         """Centre the card under the pointer (where the bar title was clicked)."""
@@ -356,7 +363,7 @@ bar_delimiter = 59
     def set_expanded(self, on):
         self.expanded = on
         self.stack.set_visible_child_name("card" if on else "pill")
-        self.resize(W, H_CARD if on else H_PILL)
+        self.resize(CARD_W if on else W, CARD_H if on else H_PILL)
         if on:
             self.present()
 
