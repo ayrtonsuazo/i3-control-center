@@ -4,6 +4,7 @@
 Opened and hidden with the gear icon in the bar (SIGUSR1). Drag it by the header;
 the close button quits it. First section: wallpaper (thumbnails of ~/Imágenes/Wallpapers).
 """
+import netdev  # Wi-Fi and Bluetooth helpers
 import theme  # colours of the desktop theme (~/.config/theme)
 import hashlib
 import os
@@ -27,7 +28,7 @@ WALL_DIR = os.path.expanduser("~/Imágenes/Wallpapers")
 WALL_FILE = os.path.expanduser("~/.config/wallpaper.path")
 CACHE = os.path.expanduser("~/.cache/settings-widget")
 I_GEAR, I_CLOSE, I_WALL, I_MON, I_REFRESH = chr(0xF013), chr(0xF00D), chr(0xF03E), chr(0xF108), chr(0xF021)
-I_THEME = chr(0xF1FC)
+I_THEME, I_WIFI, I_BT, I_SYNC = chr(0xF1FC), chr(0xF1EB), chr(0xF293), chr(0xF021)
 
 CSS = b"""
 window { background-color: #272727; border: 1px solid #383838; }
@@ -158,7 +159,9 @@ class Settings(Gtk.Window):
         self.section_btns = {}
         sections = [("wallpaper", I_WALL, "Fondo de pantalla", self.build_wallpaper()),
                     ("displays", I_MON, "Pantallas", self.build_displays()),
-                    ("theme", I_THEME, "Tema", self.build_theme())]
+                    ("theme", I_THEME, "Tema", self.build_theme()),
+                    ("wifi", I_WIFI, "Wi-Fi", self.build_wifi()),
+                    ("bluetooth", I_BT, "Bluetooth", self.build_bluetooth())]
         for name, glyph, text, page in sections:
             self.stack.add_named(page, name)
             b = Gtk.Button()
@@ -421,6 +424,211 @@ class Settings(Gtk.Window):
         threading.Thread(target=lambda: subprocess.run(
             [os.path.expanduser("~/.local/bin/theme-apply.sh")],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL), daemon=True).start()
+
+    # ---- helpers for network sections ---------------------------------------
+    @staticmethod
+    def background(task, done=None):
+        """Run a blocking task in a thread; call done(result) on the GTK thread."""
+        def work():
+            result = task()
+            if done is not None:
+                GLib.idle_add(done, result)
+        threading.Thread(target=work, daemon=True).start()
+
+    @staticmethod
+    def section_head(title_text, switch_handler=None):
+        head = Gtk.Box(spacing=8)
+        title = Gtk.Label(label=title_text, xalign=0)
+        add_class(title, "title")
+        head.pack_start(title, True, True, 0)
+        sw = Gtk.Switch()
+        sw.set_valign(Gtk.Align.CENTER)
+        if switch_handler:
+            sw.connect("notify::active", switch_handler)
+        head.pack_end(sw, False, False, 0)
+        return head, sw
+
+    @staticmethod
+    def net_row(title_text, subtitle, button_text, handler, data):
+        row = Gtk.Box(spacing=10)
+        add_class(row, "tile")
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        name = Gtk.Label(label=title_text, xalign=0)
+        name.set_ellipsize(3)
+        sub = Gtk.Label(label=subtitle, xalign=0)
+        add_class(sub, "muted")
+        texts.pack_start(name, False, False, 0)
+        texts.pack_start(sub, False, False, 0)
+        row.pack_start(texts, True, True, 0)
+        btn = Gtk.Button(label=button_text)
+        btn.connect("clicked", handler, data)
+        row.pack_end(btn, False, False, 0)
+        return row
+
+    # ---- Wi-Fi section ------------------------------------------------------
+    def build_wifi(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        head, self.wifi_sw = self.section_head("Wi-Fi", self.on_wifi_switch)
+        refresh = Gtk.Button(label=I_REFRESH)
+        refresh.connect("clicked", lambda _b: self.load_wifi())
+        head.pack_end(refresh, False, False, 0)
+        box.pack_start(head, False, False, 0)
+        self.wifi_status = Gtk.Label(label="", xalign=0)
+        add_class(self.wifi_status, "muted")
+        box.pack_start(self.wifi_status, False, False, 0)
+        self.wifi_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_max_content_height(380)
+        scroll.set_propagate_natural_height(True)
+        scroll.add(self.wifi_list)
+        box.pack_start(scroll, True, True, 0)
+        self.load_wifi()
+        return box
+
+    def load_wifi(self):
+        self.wifi_status.set_text("Buscando redes…")
+        def task():
+            enabled = netdev.wifi_enabled()
+            nets = netdev.wifi_networks() if enabled else []
+            return enabled, nets, netdev.saved_wifi()
+        self.background(task, self.fill_wifi)
+
+    def fill_wifi(self, data):
+        enabled, nets, saved = data
+        self.wifi_sw.handler_block_by_func(self.on_wifi_switch)
+        self.wifi_sw.set_active(enabled)
+        self.wifi_sw.handler_unblock_by_func(self.on_wifi_switch)
+        for child in self.wifi_list.get_children():
+            self.wifi_list.remove(child)
+        if not enabled:
+            self.wifi_status.set_text("Wi-Fi desactivado")
+        elif not nets:
+            self.wifi_status.set_text("No se encontraron redes")
+        else:
+            self.wifi_status.set_text("")
+        for net in nets:
+            if net["active"]:
+                sub, label = f"Conectada · {net['signal']}%", "Desconectar"
+            elif net["ssid"] in saved:
+                sub, label = f"Guardada · {net['signal']}%", "Conectar"
+            else:
+                kind = "con clave" if net["secured"] else "abierta"
+                sub, label = f"{kind} · {net['signal']}%", "Conectar"
+            self.wifi_list.pack_start(self.net_row(net["ssid"], sub, label, self.on_wifi_click, net), False, False, 0)
+        self.wifi_list.show_all()
+        return False
+
+    def on_wifi_click(self, _b, net):
+        ssid = net["ssid"]
+        if net["active"]:
+            self.background(lambda: netdev.out(["nmcli", "connection", "down", "id", ssid]),
+                            lambda _r: self.load_wifi())
+        elif ssid in netdev.saved_wifi():
+            self.background(lambda: netdev.out(["nmcli", "connection", "up", "id", ssid], 30),
+                            lambda _r: self.load_wifi())
+        elif net["secured"]:
+            pwd = self.ask_wifi_password(ssid)
+            if pwd:
+                self.background(lambda: netdev.out(["nmcli", "dev", "wifi", "connect", ssid, "password", pwd], 40),
+                                lambda _r: self.load_wifi())
+        else:
+            self.background(lambda: netdev.out(["nmcli", "dev", "wifi", "connect", ssid], 40),
+                            lambda _r: self.load_wifi())
+
+    def ask_wifi_password(self, ssid):
+        dlg = Gtk.Dialog(title=f"Clave de {ssid}", transient_for=self, modal=True)
+        dlg.add_button("Cancelar", Gtk.ResponseType.CANCEL)
+        dlg.add_button("Conectar", Gtk.ResponseType.OK)
+        entry = Gtk.Entry()
+        entry.set_visibility(False)
+        entry.set_activates_default(True)
+        dlg.set_default_response(Gtk.ResponseType.OK)
+        dlg.get_content_area().pack_start(entry, True, True, 10)
+        dlg.show_all()
+        resp = dlg.run()
+        pwd = entry.get_text() if resp == Gtk.ResponseType.OK else ""
+        dlg.destroy()
+        return pwd
+
+    def on_wifi_switch(self, sw, _p):
+        on = sw.get_active()
+        self.background(lambda: netdev.out(["nmcli", "radio", "wifi", "on" if on else "off"]),
+                        lambda _r: self.load_wifi())
+
+    # ---- Bluetooth section --------------------------------------------------
+    def build_bluetooth(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        head, self.bt_sw = self.section_head("Bluetooth", self.on_bt_switch)
+        scan = Gtk.Button(label=I_SYNC)
+        scan.connect("clicked", lambda _b: self.scan_bt())
+        head.pack_end(scan, False, False, 0)
+        box.pack_start(head, False, False, 0)
+        self.bt_status = Gtk.Label(label="", xalign=0)
+        add_class(self.bt_status, "muted")
+        box.pack_start(self.bt_status, False, False, 0)
+        self.bt_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_max_content_height(380)
+        scroll.set_propagate_natural_height(True)
+        scroll.add(self.bt_list)
+        box.pack_start(scroll, True, True, 0)
+        self.load_bt()
+        return box
+
+    def load_bt(self):
+        self.bt_status.set_text("Buscando dispositivos…")
+        def task():
+            powered = netdev.bt_powered()
+            return powered, (netdev.bt_devices() if powered else [])
+        self.background(task, self.fill_bt)
+
+    def fill_bt(self, data):
+        powered, devs = data
+        self.bt_sw.handler_block_by_func(self.on_bt_switch)
+        self.bt_sw.set_active(powered)
+        self.bt_sw.handler_unblock_by_func(self.on_bt_switch)
+        for child in self.bt_list.get_children():
+            self.bt_list.remove(child)
+        if not powered:
+            self.bt_status.set_text("Bluetooth desactivado")
+        elif not devs:
+            self.bt_status.set_text("No hay dispositivos; pulsa el icono para buscar")
+        else:
+            self.bt_status.set_text("")
+        for dev in devs:
+            if dev["connected"]:
+                sub = "Conectado"
+            elif dev["paired"]:
+                sub = "Emparejado"
+            else:
+                sub = "Disponible"
+            if not dev["paired"]:
+                label, handler = "Emparejar", self.on_bt_pair
+            elif dev["connected"]:
+                label, handler = "Desconectar", self.on_bt_click
+            else:
+                label, handler = "Conectar", self.on_bt_click
+            self.bt_list.pack_start(self.net_row(dev["name"], sub, label, handler, dev), False, False, 0)
+        self.bt_list.show_all()
+        return False
+
+    def on_bt_click(self, _b, dev):
+        verb = "disconnect" if dev["connected"] else "connect"
+        self.background(lambda: netdev.out(["bluetoothctl", verb, dev["mac"]], 25), lambda _r: self.load_bt())
+
+    def on_bt_pair(self, _b, dev):
+        self.background(lambda: netdev.bt_pair(dev["mac"]), lambda _r: self.load_bt())
+
+    def scan_bt(self):
+        self.bt_status.set_text("Buscando dispositivos cercanos…")
+        self.background(netdev.bt_scan, lambda _r: self.load_bt())
+
+    def on_bt_switch(self, sw, _p):
+        on = sw.get_active()
+        self.background(lambda: netdev.out(["bluetoothctl", "power", "on" if on else "off"]),
+                        lambda _r: self.load_bt())
 
     # ---- window behaviour --------------------------------------------------
     def on_drag(self, _w, event):
