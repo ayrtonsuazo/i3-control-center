@@ -13,6 +13,7 @@ import subprocess
 import threading
 import time
 
+import theme  # colours of the desktop theme (~/.config/theme)
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -26,7 +27,7 @@ BARS = 48
 BOTTOM_GAP = 60
 
 # palette from the purple bar
-BG, CYAN, PINK, PURPLE, MUTED, FG = "#272727", "#6fc3c8", "#e5707a", "#9a8fd0", "#8e89a8", "#d6d3e4"
+BG, CYAN, PINK, PURPLE, MUTED, FG = (theme.color(k) for k in ("bg", "cyan", "pink", "purple", "muted", "fg"))
 I_SEND, I_CANCEL, I_REC, I_BUSY = chr(0xF1D8), chr(0xF00D), chr(0xF111), chr(0xF110)
 
 CSS = f"""
@@ -57,7 +58,7 @@ class Dictation(Gtk.Window):
         self.set_resizable(False)
 
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS.encode())
+        provider.load_from_data(theme.recolor(CSS).encode())
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 

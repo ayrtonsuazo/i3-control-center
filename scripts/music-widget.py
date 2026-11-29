@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Music widget for i3: a compact pill (title + controls) that expands into a
 card with artwork, progress and controls. Uses playerctl (MPRIS)."""
+import theme  # colours of the desktop theme (~/.config/theme)
 import hashlib
 import json
 import os
@@ -29,6 +30,8 @@ RUNTIME = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 CAVA_FIFO = os.path.join(RUNTIME, "music-widget-cava.fifo")
 CAVA_CONF = os.path.join(RUNTIME, "music-widget-cava.conf")
 NBARS = 32
+_VIZ_FROM = tuple(int(theme.color("cyan")[i:i + 2], 16) / 255 for i in (1, 3, 5))
+_VIZ_TO = tuple(int(theme.color("purple")[i:i + 2], 16) / 255 for i in (1, 3, 5))
 FAVS = os.path.expanduser("~/.config/music-widget/favoritos.txt")
 
 # Nerd Font glyphs (Font Awesome range)
@@ -155,7 +158,7 @@ class Player(Gtk.Window):
         self.connect("key-press-event", lambda _w, e: self.destroy() if e.keyval == 0xFF1B else None)
 
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS)
+        provider.load_from_data(theme.recolor(CSS))
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         self.expanded = False
@@ -326,9 +329,10 @@ bar_delimiter = 59
         bar_w = max(2.0, step * 0.6)
         for i, v in enumerate(self.bars):
             ratio = i / max(1, NBARS - 1)
-            r = 0.435 + (0.604 - 0.435) * ratio   # cyan #6fc3c8 -> purple #9a8fd0
-            g = 0.765 + (0.561 - 0.765) * ratio
-            b = 0.784 + (0.816 - 0.784) * ratio
+            c1, c2 = _VIZ_FROM, _VIZ_TO
+            r = c1[0] + (c2[0] - c1[0]) * ratio   # accent -> secondary colour of the theme
+            g = c1[1] + (c2[1] - c1[1]) * ratio
+            b = c1[2] + (c2[2] - c1[2]) * ratio
             cr.set_source_rgba(r, g, b, 0.9)
             half = max(1.0, (v / 100.0) * mid * 0.95)
             cr.rectangle(i * step, mid - half, bar_w, 2 * half)

@@ -4,6 +4,7 @@
 Opened and hidden with the gear icon in the bar (SIGUSR1). Drag it by the header;
 the close button quits it. First section: wallpaper (thumbnails of ~/Imágenes/Wallpapers).
 """
+import theme  # colours of the desktop theme (~/.config/theme)
 import hashlib
 import os
 import re
@@ -14,8 +15,9 @@ import threading
 import gi
 
 gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import GdkPixbuf, GLib, Gtk  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 GLib.set_prgname("widget-settings")
 
@@ -25,6 +27,7 @@ WALL_DIR = os.path.expanduser("~/Imágenes/Wallpapers")
 WALL_FILE = os.path.expanduser("~/.config/wallpaper.path")
 CACHE = os.path.expanduser("~/.cache/settings-widget")
 I_GEAR, I_CLOSE, I_WALL, I_MON, I_REFRESH = chr(0xF013), chr(0xF00D), chr(0xF03E), chr(0xF108), chr(0xF021)
+I_THEME = chr(0xF1FC)
 
 CSS = b"""
 window { background-color: #272727; border: 1px solid #383838; }
@@ -93,6 +96,13 @@ def xrandr_outputs():
     return outs
 
 
+def mix(hex_a, hex_b, t):
+    """Blend two colours: t=0 gives hex_a, t=1 gives hex_b."""
+    a = [int(hex_a.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    b = [int(hex_b.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    return "#" + "".join("%02x" % round(x + (y - x) * t) for x, y in zip(a, b))
+
+
 def set_wallpaper(path):
     os.makedirs(os.path.dirname(WALL_FILE), exist_ok=True)
     with open(WALL_FILE, "w", encoding="utf-8") as fh:
@@ -112,7 +122,7 @@ class Settings(Gtk.Window):
         self.connect("key-press-event", lambda _w, e: self.destroy() if e.keyval == 0xFF1B else None)
 
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS)
+        provider.load_from_data(theme.recolor(CSS))
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
@@ -147,7 +157,8 @@ class Settings(Gtk.Window):
         self.stack.set_hexpand(True)
         self.section_btns = {}
         sections = [("wallpaper", I_WALL, "Fondo de pantalla", self.build_wallpaper()),
-                    ("displays", I_MON, "Pantallas", self.build_displays())]
+                    ("displays", I_MON, "Pantallas", self.build_displays()),
+                    ("theme", I_THEME, "Tema", self.build_theme())]
         for name, glyph, text, page in sections:
             self.stack.add_named(page, name)
             b = Gtk.Button(label=f"{glyph}  {text}")
@@ -306,6 +317,106 @@ class Settings(Gtk.Window):
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             GLib.idle_add(self.refresh_displays)
         threading.Thread(target=work, daemon=True).start()
+
+    # ---- theme section -----------------------------------------------------
+    def build_theme(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        heading = Gtk.Label(label="Tema", xalign=0)
+        add_class(heading, "title")
+        box.pack_start(heading, False, False, 0)
+        hint = Gtk.Label(label="Elige un tema o personaliza los colores. Se aplica a la barra, a i3 y a los widgets.",
+                         xalign=0)
+        hint.set_line_wrap(True)
+        add_class(hint, "muted")
+        box.pack_start(hint, False, False, 0)
+
+        self.preset_btns = {}
+        presets = Gtk.Box(spacing=8, homogeneous=True)
+        for name, preset in theme.PRESETS.items():
+            b = Gtk.Button()
+            add_class(b, "tile")
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            swatches = Gtk.Box(spacing=2)
+            for key in ("bg", "cyan", "purple", "pink"):
+                swatches.pack_start(self.swatch(preset["widgets"][key]), False, False, 0)
+            col.pack_start(swatches, False, False, 0)
+            col.pack_start(Gtk.Label(label=name), False, False, 0)
+            b.add(col)
+            b.connect("clicked", self.on_preset, name)
+            self.preset_btns[name] = b
+            presets.pack_start(b, True, True, 0)
+        box.pack_start(presets, False, False, 0)
+        self.mark_preset()
+
+        custom = Gtk.Grid(column_spacing=10, row_spacing=6)
+        custom.set_column_homogeneous(False)
+        cur = theme.load()
+        self.color_btns = {}
+        rows = [("bg", "Fondo de los widgets", cur["widgets"]["bg"]),
+                ("cyan", "Color de acento", cur["widgets"]["cyan"]),
+                ("purple", "Color secundario", cur["widgets"]["purple"]),
+                ("bar_bg", "Fondo de la barra", cur["bar"]["bg"]),
+                ("bar_fg", "Texto de la barra", cur["bar"]["fg"])]
+        for n, (key, text, value) in enumerate(rows):
+            custom.attach(Gtk.Label(label=text, xalign=0), 0, n, 1, 1)
+            cb = Gtk.ColorButton()
+            rgba = Gdk.RGBA()
+            rgba.parse(value)
+            cb.set_rgba(rgba)
+            self.color_btns[key] = cb
+            custom.attach(cb, 1, n, 1, 1)
+        box.pack_start(custom, False, False, 4)
+        apply_btn = Gtk.Button(label="Aplicar colores personalizados")
+        apply_btn.connect("clicked", self.on_custom)
+        box.pack_start(apply_btn, False, False, 0)
+        return box
+
+    @staticmethod
+    def swatch(hex_color):
+        area = Gtk.DrawingArea()
+        area.set_size_request(20, 20)
+
+        def draw(_w, cr):
+            h = hex_color.lstrip("#")
+            cr.set_source_rgb(*(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+            cr.paint()
+            return False
+        area.connect("draw", draw)
+        return area
+
+    def mark_preset(self):
+        current = theme.load()["name"]
+        for name, b in self.preset_btns.items():
+            if name == current:
+                add_class(b, "sel")
+            else:
+                b.get_style_context().remove_class("sel")
+
+    def on_preset(self, _b, name):
+        preset = theme.PRESETS[name]
+        theme.save(name, dict(preset["widgets"]), dict(preset["bar"]))
+        self.apply_theme()
+        self.mark_preset()
+
+    def on_custom(self, _b):
+        def hexof(key):
+            c = self.color_btns[key].get_rgba()
+            return "#%02x%02x%02x" % (round(c.red * 255), round(c.green * 255), round(c.blue * 255))
+        bg, accent, purple = hexof("bg"), hexof("cyan"), hexof("purple")
+        fg = theme.PRESETS["Morado"]["widgets"]["fg"]
+        widgets = dict(theme.PRESETS["Morado"]["widgets"])
+        widgets.update({"bg": bg, "cyan": accent, "purple": purple,
+                        "border": mix(bg, fg, 0.10), "sel": mix(bg, fg, 0.18)})
+        bar = dict(theme.PRESETS["Morado"]["bar"])
+        bar.update({"bg": hexof("bar_bg"), "fg": hexof("bar_fg")})
+        theme.save("Personalizado", widgets, bar)
+        self.apply_theme()
+        self.mark_preset()
+
+    def apply_theme(self):
+        threading.Thread(target=lambda: subprocess.run(
+            [os.path.expanduser("~/.local/bin/theme-apply.sh")],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL), daemon=True).start()
 
     # ---- window behaviour --------------------------------------------------
     def on_drag(self, _w, event):

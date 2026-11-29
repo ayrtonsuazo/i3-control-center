@@ -4,7 +4,7 @@ BAT=/sys/class/power_supply/BAT0
 cap=$(cat "$BAT/capacity" 2>/dev/null || echo 0)
 state=$(cat "$BAT/status" 2>/dev/null)
 profile=$(powerprofilesctl get 2>/dev/null)
-green='#a8d8a0'; cyan='#6fc3c8'; fg='#d6d3e4'; pink='#e5707a'
+green=$(python3 ~/.local/bin/theme.py get green); cyan=$(python3 ~/.local/bin/theme.py get cyan); fg=$(python3 ~/.local/bin/theme.py get fg); pink=$(python3 ~/.local/bin/theme.py get pink)
 if [ "$state" = "Charging" ]; then
   glyph=$(printf ''); color=$green
 elif [ "$profile" = "power-saver" ]; then

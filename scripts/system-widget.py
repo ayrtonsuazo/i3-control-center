@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """System status widget for i3: CPU, temperature, memory, swap, GPU and
 power profile (power-saver / balanced / performance) switch."""
+import theme  # colours of the desktop theme (~/.config/theme)
 import os
 import re
 import signal
@@ -148,7 +149,7 @@ class Widget(Gtk.Window):
         self.connect("key-press-event", lambda _w, e: self.destroy() if e.keyval == 0xFF1B else None)
 
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS)
+        provider.load_from_data(theme.recolor(CSS))
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         self.prev_cpu = cpu_times()

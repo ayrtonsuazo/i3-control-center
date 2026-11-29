@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Control center for i3: Wi-Fi and Bluetooth (on/off, pick network or device),
 volume, brightness, cast and power. Icon-first, styled like the purple polybar."""
+import theme  # colours of the desktop theme (~/.config/theme)
 import os
 import shutil
 import subprocess
@@ -167,11 +168,11 @@ class ControlCenter(Gtk.Window):
         self.guard = True  # ignore switch/slider signals while syncing with the system
 
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS)
+        provider.load_from_data(theme.recolor(CSS))
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         extra = Gtk.CssProvider()
-        extra.load_from_data(TILE_CSS)
+        extra.load_from_data(theme.recolor(TILE_CSS))
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), extra, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)

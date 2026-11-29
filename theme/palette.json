@@ -1,0 +1,25 @@
+{
+  "name": "Morado",
+  "widgets": {
+    "bg": "#272727",
+    "border": "#383838",
+    "sel": "#4a4a4a",
+    "fg": "#d6d3e4",
+    "muted": "#8e89a8",
+    "cyan": "#6fc3c8",
+    "pink": "#e5707a",
+    "purple": "#9a8fd0",
+    "yellow": "#e0b872",
+    "green": "#a8d8a0"
+  },
+  "bar": {
+    "bg": "#000000",
+    "fg": "#ffffff",
+    "muted": "#ffffff",
+    "cyan": "#ffffff",
+    "pink": "#ffffff",
+    "purple": "#ffffff",
+    "green": "#ffffff",
+    "yellow": "#ffffff"
+  }
+}

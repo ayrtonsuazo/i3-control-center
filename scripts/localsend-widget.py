@@ -6,6 +6,7 @@
 - Send files: click a device and choose files, or drag files onto the panel.
 - Received: how many files arrived in the last 24 h, and a button to open the folder.
 """
+import theme  # colours of the desktop theme (~/.config/theme)
 import hashlib
 import http.client
 import json
@@ -215,7 +216,7 @@ class LocalSendPanel(Gtk.Window):
         self.had_focus = False
 
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS.encode())
+        provider.load_from_data(theme.recolor(CSS).encode())
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.discovery = Discovery()
