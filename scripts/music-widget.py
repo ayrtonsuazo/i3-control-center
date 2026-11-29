@@ -211,15 +211,8 @@ class Player(Gtk.Window):
 
         self.art = Gtk.Image()
         self.art.set_size_request(ART, ART)
-        overlay = Gtk.Overlay()
-        overlay.set_valign(Gtk.Align.CENTER)
-        overlay.add(self.art)
-        self.viz = Gtk.DrawingArea()
-        self.viz.set_size_request(ART, ART)
-        self.viz.connect("draw", self.on_draw_viz)
-        overlay.add_overlay(self.viz)
-        overlay.set_overlay_pass_through(self.viz, True)
-        card.pack_start(overlay, False, False, 0)
+        self.art.set_valign(Gtk.Align.CENTER)
+        card.pack_start(self.art, False, False, 0)
 
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         right.set_hexpand(True)
@@ -238,6 +231,12 @@ class Player(Gtk.Window):
         self.scale.connect("button-press-event", self.on_seek_press)
         self.scale.connect("button-release-event", self.on_seek_release)
         right.pack_start(self.scale, False, False, 2)
+
+        # mirrored spectrum, in the place of the progress bar
+        self.viz = Gtk.DrawingArea()
+        self.viz.set_size_request(-1, 56)
+        self.viz.connect("draw", self.on_draw_viz)
+        right.pack_start(self.viz, False, False, 2)
 
         times = Gtk.Box()
         self.t_now = label("00:00", "small", 0.0)
@@ -319,8 +318,10 @@ bar_delimiter = 59
             self.cava.terminate()
 
     def on_draw_viz(self, _widget, cr):
+        """Mirrored bars: each one grows up and down from the centre line."""
         alloc = self.viz.get_allocation()
         w, h = alloc.width, alloc.height
+        mid = h / 2
         step = w / NBARS
         bar_w = max(2.0, step * 0.6)
         for i, v in enumerate(self.bars):
@@ -328,9 +329,9 @@ bar_delimiter = 59
             r = 0.435 + (0.604 - 0.435) * ratio   # cyan #6fc3c8 -> purple #9a8fd0
             g = 0.765 + (0.561 - 0.765) * ratio
             b = 0.784 + (0.816 - 0.784) * ratio
-            cr.set_source_rgba(r, g, b, 0.55)
-            bh = max(2.0, (v / 100.0) * h * 0.6)
-            cr.rectangle(i * step, h - bh, bar_w, bh)
+            cr.set_source_rgba(r, g, b, 0.9)
+            half = max(1.0, (v / 100.0) * mid * 0.95)
+            cr.rectangle(i * step, mid - half, bar_w, 2 * half)
         cr.fill()
         return False
 
