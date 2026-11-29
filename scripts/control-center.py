@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Control center for i3: Wi-Fi and Bluetooth (on/off, pick network or device),
 volume, brightness, cast and power. Icon-first, styled like the purple polybar."""
+import os
 import shutil
 import subprocess
 import threading
@@ -16,7 +17,7 @@ I_SYNC, I_LINK, I_UNLINK, I_ADD = chr(0xF021), chr(0xF0C1), chr(0xF127), chr(0xF
 I_DOWN, I_UP = chr(0xF078), chr(0xF077)  # chevrons to fold/unfold a list
 I_VOL, I_MUTE, I_SUN, I_TV = chr(0xF028), chr(0xF026), chr(0xF185), chr(0xF26C)
 I_MOON, I_REBOOT, I_OFF = chr(0xF186), chr(0xF2F1), chr(0xF011)
-I_BELL_OFF = chr(0xF1F6)
+I_BELL_OFF, I_GEAR = chr(0xF1F6), chr(0xF013)
 
 CSS = b"""
 window { background-color: #272727; color: #d6d3e4; }
@@ -174,6 +175,14 @@ class ControlCenter(Gtk.Window):
         for side in ("top", "bottom", "start", "end"):
             getattr(root, f"set_margin_{side}")(14)
         self.add(root)
+
+        # --- header: title and the settings gear (opens the settings widget)
+        head = Gtk.Box(spacing=8)
+        title = Gtk.Label(label="Control", xalign=0)
+        title.get_style_context().add_class("tile-title")
+        head.pack_start(title, True, True, 0)
+        head.pack_end(btn(I_GEAR, self.on_settings), False, False, 0)
+        root.pack_start(head, False, False, 0)
 
         # --- Wi-Fi and Bluetooth tiles, side by side
         tiles = Gtk.Box(spacing=10, homogeneous=True)
@@ -431,6 +440,10 @@ class ControlCenter(Gtk.Window):
                            lambda _r: (self.load_bt(), self.refresh_fast(), False)[-1])
 
     # ---- audio / brightness / cast / power -------------------------------
+    def on_settings(self, _b):
+        subprocess.Popen([os.path.expanduser("~/.local/bin/settings-toggle.sh")],
+                         start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     def on_dnd(self, button):
         if self.guard:
             return
