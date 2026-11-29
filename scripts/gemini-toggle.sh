@@ -30,7 +30,10 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk
 _s, px, _p = Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
 sw = Gdk.Display.get_default().get_default_screen().get_width()
-print(max(4, min(px - 240, sw - 480 - 4)))
+sh = Gdk.Display.get_default().get_default_screen().get_height()
+print(max(4, min(px - 240, sw - 480 - 4)), sh)
 PY
 )
-i3-msg "$crit floating enable, scratchpad show, move position ${x}px 40px, resize set 480px 720px" >/dev/null 2>&1
+read -r x sh <<< "$x"
+h=$(( sh - 40 - 6 ))
+i3-msg "$crit floating enable, scratchpad show, move position ${x}px 40px, resize set 480px ${h}px" >/dev/null 2>&1
