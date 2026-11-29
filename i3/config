@@ -92,6 +92,9 @@ exec --no-startup-id python3 ~/.local/bin/calendar-widget.py --notify
 # New windows open on the workspace you are on (also for single-instance apps like Chrome and Sublime)
 for_window [class="^(?!(Polybar|i3bar)$)" title="^(?!widget-)"] move container to workspace current
 
+# App menu (bar menu icon): floating, placed under the icon by the app itself
+for_window [title="^widget-appmenu$"] floating enable, border pixel 0
+
 # Voxtype dictation widget: bottom centre, floating, never takes focus
 for_window [title="^widget-dictation$"] floating enable, border pixel 0, no_focus [title="^widget-dictation$"]
 exec --no-startup-id python3 ~/.local/bin/dictation-widget.py
