@@ -22,6 +22,10 @@ H_PILL = 40
 H_CARD = 430
 ART = 230
 CACHE = os.path.expanduser("~/.cache/music-widget")
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+CAVA_FIFO = os.path.join(RUNTIME, "music-widget-cava.fifo")
+CAVA_CONF = os.path.join(RUNTIME, "music-widget-cava.conf")
+NBARS = 32
 FAVS = os.path.expanduser("~/.config/music-widget/favoritos.txt")
 
 # Nerd Font glyphs (Font Awesome range)
@@ -115,7 +119,7 @@ class Player(Gtk.Window):
         self.set_keep_above(True)
         self.set_skip_taskbar_hint(True)
         self.set_default_size(W, H_PILL)
-        self.connect("destroy", Gtk.main_quit)
+        self.connect("destroy", self.on_destroy)
         self.connect("key-press-event", lambda _w, e: self.destroy() if e.keyval == 0xFF1B else None)
 
         provider = Gtk.CssProvider()
@@ -135,6 +139,9 @@ class Player(Gtk.Window):
         self.stack.add_named(self.build_card(), "card")
         self.stack.set_visible_child_name("pill")
 
+        self.bars = [0] * NBARS
+        self.cava = None
+        self.start_cava()
         self.refresh()
         GLib.timeout_add(1000, self.refresh)
         # SIGUSR1 (sent by music-widget-open.sh) expands/collapses the card
@@ -172,7 +179,15 @@ class Player(Gtk.Window):
         card.pack_start(self.card_head, False, False, 0)
         self.art = Gtk.Image()
         self.art.set_size_request(ART, ART)
-        card.pack_start(self.art, False, False, 0)
+        overlay = Gtk.Overlay()
+        overlay.set_halign(Gtk.Align.CENTER)  # same width as the artwork, not the whole card
+        overlay.add(self.art)
+        self.viz = Gtk.DrawingArea()
+        self.viz.set_size_request(ART, ART)
+        self.viz.connect("draw", self.on_draw_viz)
+        overlay.add_overlay(self.viz)
+        overlay.set_overlay_pass_through(self.viz, True)
+        card.pack_start(overlay, False, False, 0)
 
         self.card_title = label("", "title")
         self.card_title.set_ellipsize(3)
@@ -223,6 +238,65 @@ class Player(Gtk.Window):
         return prev, play, nxt
 
     # ---- actions -----------------------------------------------------------
+    def start_cava(self):
+        """Spectrum from cava (raw ASCII over a FIFO) for the bars over the artwork."""
+        try:
+            with open(CAVA_CONF, "w", encoding="utf-8") as fh:
+                fh.write(f"""[general]
+bars = {NBARS}
+framerate = 30
+
+[input]
+method = pulse
+source = auto
+
+[output]
+method = raw
+raw_target = {CAVA_FIFO}
+data_format = ascii
+ascii_max_range = 100
+bar_delimiter = 59
+""")
+            if os.path.exists(CAVA_FIFO):
+                os.remove(CAVA_FIFO)
+            os.mkfifo(CAVA_FIFO, 0o600)
+            self.cava = subprocess.Popen(["cava", "-p", CAVA_CONF], stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL)
+            threading.Thread(target=self.read_cava, daemon=True).start()
+        except OSError:
+            self.cava = None
+
+    def read_cava(self):
+        try:
+            with open(CAVA_FIFO, encoding="utf-8") as fh:
+                for line in fh:
+                    vals = [int(v) for v in line.strip().strip(";").split(";") if v.strip().isdigit()]
+                    if len(vals) >= NBARS:
+                        self.bars = vals[:NBARS]
+                        GLib.idle_add(self.viz.queue_draw)
+        except (OSError, ValueError):
+            pass
+
+    def stop_cava(self):
+        if self.cava and self.cava.poll() is None:
+            self.cava.terminate()
+
+    def on_draw_viz(self, _widget, cr):
+        alloc = self.viz.get_allocation()
+        w, h = alloc.width, alloc.height
+        step = w / NBARS
+        bar_w = max(2.0, step * 0.6)
+        for i, v in enumerate(self.bars):
+            ratio = i / max(1, NBARS - 1)
+            r = 0.435 + (0.604 - 0.435) * ratio   # cyan #6fc3c8 -> purple #9a8fd0
+            g = 0.765 + (0.561 - 0.765) * ratio
+            b = 0.784 + (0.816 - 0.784) * ratio
+            cr.set_source_rgba(r, g, b, 0.55)
+            bh = max(2.0, (v / 100.0) * h * 0.6)
+            cr.rectangle(i * step, h - bh, bar_w, bh)
+        cr.fill()
+        return False
+
     def ctl(self, action):
         threading.Thread(target=playerctl, args=(action,), daemon=True).start()
         GLib.timeout_add(250, self.refresh)
@@ -259,6 +333,10 @@ class Player(Gtk.Window):
     def on_focus_in(self, *_a):
         self.had_focus = True
         return False
+
+    def on_destroy(self, *_a):
+        self.stop_cava()
+        Gtk.main_quit()
 
     def on_focus_out(self, *_a):
         # Leaving the widget (click elsewhere or switching workspace) closes it.
@@ -368,3 +446,4 @@ if __name__ == "__main__":
     win.stack.set_visible_child_name("card" if win.expanded else "pill")  # show the card, not the pill
     win.present()
     Gtk.main()
+    win.stop_cava()  # also when the card closes by losing focus
