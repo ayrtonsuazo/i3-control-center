@@ -48,8 +48,11 @@ entry {{ background: {PALETTE['sel']}; border: none; border-radius: 0; padding: 
 .win-cls {{ color: {PALETTE['cyan']}; }}
 .win-title {{ color: {PALETTE['muted']}; font-size: 8pt; }}
 .sep {{ background-color: {PALETTE['border']}; min-height: 1px; }}
-.card {{ border: 1px solid {PALETTE['border']}; padding: 4px; }}
-.card-current {{ border: 1px solid {PALETTE['cyan']}; padding: 4px; }}
+.card, .card-current {{ background-color: {PALETTE['bg']}; border-radius: 0; box-shadow: none; padding: 4px; }}
+.card {{ border: 1px solid {PALETTE['border']}; }}
+.card-current {{ border: 1px solid {PALETTE['cyan']}; }}
+.card button, .card-current button {{ background: transparent; border: none; border-radius: 0; box-shadow: none; }}
+.card button:hover, .card-current button:hover {{ background: {PALETTE['sel']}; }}
 .card-count {{ color: {PALETTE['muted']}; font-size: 8pt; }}
 .dot {{ color: {PALETTE['muted']}; padding: 0 2px; }}
 .dot-on {{ color: {PALETTE['cyan']}; padding: 0 2px; }}
