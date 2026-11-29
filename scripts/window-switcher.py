@@ -29,8 +29,8 @@ MAX_ROWS = 15
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 FIFO = os.path.join(RUNTIME, "window-switcher.fifo")
 IGNORE_CLASSES = {"Polybar", "i3bar"}
-PALETTE = {"bg": "#2b2938", "border": "#3a3750", "sel": "#3a3750", "cyan": "#6fc3c8",
-           "fg": "#d6d3e4", "muted": "#8e89a8", "pink": "#e5707a"}
+PALETTE = {"bg": "#272727", "border": "#383838", "sel": "#383838", "cyan": "#ef5350",
+           "fg": "#cacaca", "muted": "#8a8a8a", "pink": "#e53935"}
 I_CLOSE = chr(0xF00D)
 
 CSS = f"""
@@ -40,7 +40,7 @@ label {{ font-family: "Iosevka Nerd Font"; color: {PALETTE['fg']}; font-size: 9p
 .tile.sel {{ background-color: {PALETTE['sel']}; border-color: {PALETTE['cyan']}; }}
 .name {{ color: {PALETTE['muted']}; }}
 .close {{ color: {PALETTE['pink']}; background: transparent; border: none; padding: 0 4px; font-family: "Iosevka Nerd Font"; }}
-.close:hover {{ background: #4a4766; }}
+.close:hover {{ background: #4a4a4a; }}
 """
 
 

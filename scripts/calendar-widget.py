@@ -22,7 +22,7 @@ W = 500
 I_PREV, I_NEXT, I_PLUS, I_TRASH = chr(0xF053), chr(0xF054), chr(0xF067), chr(0xF1F8)
 MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
           "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
-COLORS = ["#6fc3c8", "#9a8fd0", "#e5707a", "#e0b872", "#a8d8a0"]  # one colour per reminder
+COLORS = ["#ef5350", "#cacaca", "#e53935", "#ffee58", "#cacaca"]  # one colour per reminder
 WEEKDAYS = ["D", "L", "M", "X", "J", "V", "S"]  # week starts on Sunday
 
 
@@ -157,25 +157,25 @@ def run_window():
     GLib.set_prgname("widget-calendar")
 
     CSS = b"""
-    window { background-color: #2b2938; border: 1px solid #3a3750; }
-    label, button, entry { font-family: "Iosevka Nerd Font"; color: #d6d3e4; font-size: 10pt; }
-    .head { color: #6fc3c8; font-weight: bold; font-size: 11pt; }
-    .dow { color: #e5707a; font-weight: bold; font-size: 9pt; }
+    window { background-color: #272727; border: 1px solid #383838; }
+    label, button, entry { font-family: "Iosevka Nerd Font"; color: #cacaca; font-size: 10pt; }
+    .head { color: #ef5350; font-weight: bold; font-size: 11pt; }
+    .dow { color: #e53935; font-weight: bold; font-size: 9pt; }
     .big { font-size: 44pt; }
-    .muted { color: #8e89a8; font-size: 8pt; }
-    .wk { color: #8e89a8; font-size: 8pt; }
-    .today { color: #6fc3c8; font-weight: bold; }
-    .dot { color: #e5707a; font-size: 6pt; }
-    .sel { background-color: #e5707a; }
-    .sel label { color: #2b2938; }
-    .sep { background-color: #3a3750; min-height: 1px; }
+    .muted { color: #8a8a8a; font-size: 8pt; }
+    .wk { color: #8a8a8a; font-size: 8pt; }
+    .today { color: #ef5350; font-weight: bold; }
+    .dot { color: #e53935; font-size: 6pt; }
+    .sel { background-color: #e53935; }
+    .sel label { color: #272727; }
+    .sep { background-color: #383838; min-height: 1px; }
     button { background: transparent; border: none; border-radius: 0; padding: 2px 6px; box-shadow: none; }
-    button:hover { background: #3a3750; }
+    button:hover { background: #383838; }
     button.day { min-width: 34px; min-height: 26px; padding: 0; }
-    entry { background: #3a3750; border: none; border-radius: 0; padding: 4px 6px; }
-    .danger { color: #e5707a; }
-    list, listbox, row { background-color: #2b2938; border: none; border-radius: 0; box-shadow: none; }
-    row:focus, row:hover { background-color: #2b2938; }
+    entry { background: #383838; border: none; border-radius: 0; padding: 4px 6px; }
+    .danger { color: #e53935; }
+    list, listbox, row { background-color: #272727; border: none; border-radius: 0; box-shadow: none; }
+    row:focus, row:hover { background-color: #272727; }
     """
 
     class Calendar(Gtk.Window):

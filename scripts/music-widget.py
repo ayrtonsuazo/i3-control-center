@@ -35,22 +35,22 @@ I_MENU, I_HEART = chr(0xF0C9), chr(0xF08A)
 I_NOTE = chr(0xF001)
 
 CSS = b"""
-window { background-color: #2b2938; border: 1px solid #3a3750; }
-label, button { font-family: "Iosevka Nerd Font"; color: #d6d3e4; }
+window { background-color: #272727; border: 1px solid #383838; }
+label, button { font-family: "Iosevka Nerd Font"; color: #cacaca; }
 .title { font-size: 11pt; font-weight: bold; }
-.artist { font-size: 9pt; color: #8e89a8; }
-.small { font-size: 8pt; color: #8e89a8; }
-.head { font-size: 8pt; color: #8e89a8; }
-.cyan { color: #6fc3c8; }
-.pink { color: #e5707a; }
+.artist { font-size: 9pt; color: #8a8a8a; }
+.small { font-size: 8pt; color: #8a8a8a; }
+.head { font-size: 8pt; color: #8a8a8a; }
+.cyan { color: #ef5350; }
+.pink { color: #e53935; }
 .ctrl { font-size: 14pt; }
-.play { background-color: #d6d3e4; border-radius: 50%; min-width: 52px; min-height: 52px; padding: 0; }
-.play label { color: #2b2938; font-size: 17pt; }
+.play { background-color: #cacaca; border-radius: 50%; min-width: 52px; min-height: 52px; padding: 0; }
+.play label { color: #272727; font-size: 17pt; }
 button { background: transparent; border: none; border-radius: 0; padding: 4px 10px; box-shadow: none; }
-button:hover { background: #3a3750; }
-scale trough { background: #3a3750; border-radius: 0; min-height: 4px; }
-scale highlight { background: #9a8fd0; border-radius: 0; }
-scale slider { background: #e5707a; border-radius: 0; min-width: 10px; min-height: 10px; }
+button:hover { background: #383838; }
+scale trough { background: #383838; border-radius: 0; min-height: 4px; }
+scale highlight { background: #cacaca; border-radius: 0; }
+scale slider { background: #e53935; border-radius: 0; min-width: 10px; min-height: 10px; }
 """
 
 
@@ -294,9 +294,9 @@ bar_delimiter = 59
         bar_w = max(2.0, step * 0.6)
         for i, v in enumerate(self.bars):
             ratio = i / max(1, NBARS - 1)
-            r = 0.435 + (0.604 - 0.435) * ratio   # cyan #6fc3c8 -> purple #9a8fd0
-            g = 0.765 + (0.561 - 0.765) * ratio
-            b = 0.784 + (0.816 - 0.784) * ratio
+            r = 0.435 + (0.604 - 0.435) * ratio   # cyan #ef5350 -> purple #cacaca
+            g = 0.322 + (0.792 - 0.322) * ratio
+            b = 0.314 + (0.792 - 0.314) * ratio
             cr.set_source_rgba(r, g, b, 0.55)
             bh = max(2.0, (v / 100.0) * h * 0.6)
             cr.rectangle(i * step, h - bh, bar_w, bh)

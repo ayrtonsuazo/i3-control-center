@@ -36,8 +36,8 @@ W = 520
 I_OPEN, I_CLOSE, I_SEND, I_UP, I_FOLDER = chr(0xF04B), chr(0xF00D), chr(0xF1D8), chr(0xF093), chr(0xF07C)
 I_DESK, I_PHONE = chr(0xF108), chr(0xF10B)
 
-PALETTE = {"bg": "#2b2938", "border": "#3a3750", "sel": "#3a3750", "cyan": "#6fc3c8",
-           "fg": "#d6d3e4", "muted": "#8e89a8", "pink": "#e5707a"}
+PALETTE = {"bg": "#272727", "border": "#383838", "sel": "#383838", "cyan": "#ef5350",
+           "fg": "#cacaca", "muted": "#8a8a8a", "pink": "#e53935"}
 CSS = f"""
 window {{ background-color: {PALETTE['bg']}; border: 1px solid {PALETTE['border']}; }}
 label, button {{ font-family: "Iosevka Nerd Font"; color: {PALETTE['fg']}; font-size: 10pt; }}

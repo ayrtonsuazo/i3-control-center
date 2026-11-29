@@ -26,18 +26,18 @@ BARS = 48
 BOTTOM_GAP = 60
 
 # palette from the purple bar
-BG, CYAN, PINK, PURPLE, MUTED, FG = "#2b2938", "#6fc3c8", "#e5707a", "#9a8fd0", "#8e89a8", "#d6d3e4"
+BG, CYAN, PINK, PURPLE, MUTED, FG = "#272727", "#ef5350", "#e53935", "#cacaca", "#8a8a8a", "#cacaca"
 I_SEND, I_CANCEL, I_REC, I_BUSY = chr(0xF1D8), chr(0xF00D), chr(0xF111), chr(0xF110)
 
 CSS = f"""
-window {{ background-color: {BG}; border: 1px solid #3a3750; }}
+window {{ background-color: {BG}; border: 1px solid #383838; }}
 label, button {{ font-family: "Iosevka Nerd Font"; color: {FG}; font-size: 12pt; }}
 .rec {{ color: {PINK}; }}
 .busy {{ color: {PURPLE}; }}
 .send {{ color: {CYAN}; }}
 .cancel {{ color: {PINK}; }}
 button {{ background: transparent; border: none; border-radius: 0; padding: 4px 10px; box-shadow: none; }}
-button:hover {{ background: #3a3750; }}
+button:hover {{ background: #383838; }}
 """
 
 
