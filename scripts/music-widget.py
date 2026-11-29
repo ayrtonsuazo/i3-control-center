@@ -49,9 +49,24 @@ scale slider { background: #e5707a; border-radius: 0; min-width: 10px; min-heigh
 """
 
 
-def playerctl(*args, timeout=3):
+CURRENT_PLAYER = ""  # chosen by mpris-pick.sh (e.g. YouTube Music in Chrome, or SimpMusic)
+
+
+def pick_player():
+    global CURRENT_PLAYER
     try:
-        res = subprocess.run(["playerctl", *args], capture_output=True, text=True, timeout=timeout)
+        res = subprocess.run([os.path.expanduser("~/.local/bin/mpris-pick.sh")],
+                             capture_output=True, text=True, timeout=3)
+        CURRENT_PLAYER = res.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        CURRENT_PLAYER = ""
+    return CURRENT_PLAYER
+
+
+def playerctl(*args, timeout=3):
+    cmd = ["playerctl"] + (["-p", CURRENT_PLAYER] if CURRENT_PLAYER else []) + list(args)
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         return res.stdout.strip() if res.returncode == 0 else ""
     except (OSError, subprocess.TimeoutExpired):
         return ""
@@ -280,6 +295,7 @@ class Player(Gtk.Window):
     # ---- state -------------------------------------------------------------
     def refresh(self):
         fmt = "{{playerName}}|{{status}}|{{artist}}|{{title}}|{{mpris:artUrl}}|{{mpris:length}}"
+        pick_player()
         data = playerctl("metadata", "--format", fmt)
         if not data:
             self.pill_title.set_text("sin reproducción")
@@ -293,7 +309,7 @@ class Player(Gtk.Window):
         name, status, artist, title, art_url, length = (data.split("|") + [""] * 6)[:6]
         self.last_track = f"{artist} - {title}" if artist else title
         self.pill_title.set_text(self.last_track)
-        self.card_head.set_text(name.capitalize())
+        self.card_head.set_text("YouTube Music" if name.startswith("chromium") else name.capitalize())
         self.card_title.set_text(title)
         self.card_artist.set_text(artist)
         icon = I_PAUSE if status == "Playing" else I_PLAY
@@ -349,5 +365,6 @@ if __name__ == "__main__":
     win.set_expanded(True)  # opened from the bar title as a card
     win.move(win.pointer_x(), 40)  # position before mapping: no jump from the centre
     win.show_all()
+    win.stack.set_visible_child_name("card" if win.expanded else "pill")  # show the card, not the pill
     win.present()
     Gtk.main()
