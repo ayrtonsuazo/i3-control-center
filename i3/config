@@ -98,6 +98,9 @@ exec --no-startup-id python3 ~/.local/bin/calendar-widget.py --notify
 # New windows open on the workspace you are on (also for single-instance apps like Chrome and Sublime)
 for_window [class="^(?!(Polybar|i3bar)$)" title="^(?!widget-)"] move container to workspace current
 
+# Sunshine (streaming host for Moonlight, e.g. iPad): X11 capture, started once per session
+exec --no-startup-id sh -c 'pgrep -x sunshine >/dev/null || env -u WAYLAND_DISPLAY sunshine'
+
 # Gemini: hides when focus moves elsewhere
 exec --no-startup-id python3 ~/.local/bin/gemini-autohide.py
 
