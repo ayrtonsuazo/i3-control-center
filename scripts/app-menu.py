@@ -25,7 +25,7 @@ PAGE = COLS * ROWS
 I_PREV, I_NEXT = chr(0xF053), chr(0xF054)
 TILE_W, TILE_H = 104, 92
 ICON = 40
-RIGHT_W = 290
+RIGHT_W = 340
 APP_DIRS = ["/usr/share/applications", os.path.expanduser("~/.local/share/applications"),
             "/var/lib/flatpak/exports/share/applications",
             os.path.expanduser("~/.local/share/flatpak/exports/share/applications")]
@@ -48,6 +48,9 @@ entry {{ background: {PALETTE['sel']}; border: none; border-radius: 0; padding: 
 .win-cls {{ color: {PALETTE['cyan']}; }}
 .win-title {{ color: {PALETTE['muted']}; font-size: 8pt; }}
 .sep {{ background-color: {PALETTE['border']}; min-height: 1px; }}
+.card {{ border: 1px solid {PALETTE['border']}; padding: 4px; }}
+.card-current {{ border: 1px solid {PALETTE['cyan']}; padding: 4px; }}
+.card-count {{ color: {PALETTE['muted']}; font-size: 8pt; }}
 .dot {{ color: {PALETTE['muted']}; padding: 0 2px; }}
 .dot-on {{ color: {PALETTE['cyan']}; padding: 0 2px; }}
 button {{ background: transparent; border: none; border-radius: 0; padding: 0; box-shadow: none; }}
@@ -246,7 +249,7 @@ class AppMenu(Gtk.Window):
         scroll.set_size_request(RIGHT_W, -1)
         scroll.set_max_content_height(ROWS * (TILE_H + 6))  # same height as the 4x5 grid
         scroll.set_propagate_natural_height(True)
-        self.wsbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.wsbox = Gtk.Grid(column_spacing=6, row_spacing=6, column_homogeneous=True)
         scroll.add(self.wsbox)
         root.pack_start(scroll, False, False, 0)  # fixed width column on the right
 
@@ -313,35 +316,41 @@ class AppMenu(Gtk.Window):
         for child in self.wsbox.get_children():
             self.wsbox.remove(child)
         buckets, current = workspaces_with_windows()
-        for name in sorted(buckets, key=int):
-            wins = buckets[name]
-            head = Gtk.Button()
-            head.connect("clicked", self.on_workspace, name)
-            hl = label(f"{name}", "ws-head")
-            if name == current:
-                hl.get_style_context().add_class("current")
-            count = label(f"{len(wins)} ventana{'s' if len(wins) != 1 else ''}" if wins else "vacío",
-                          "ws-empty", 1.0)
-            hb = Gtk.Box(spacing=8)
-            hb.pack_start(hl, False, False, 0)
-            hb.pack_start(count, True, True, 0)
-            head.add(hb)
-            self.wsbox.pack_start(head, False, False, 0)
-            for w in wins:
-                row = Gtk.Button()
-                row.get_style_context().add_class("win")
-                rb = Gtk.Box(spacing=8)
-                rb.pack_start(icon_widget(window_icon_name(w["cls"]), 22), False, False, 0)
-                cls = label(w["cls"], "win-cls")
-                title = label(w["title"], "win-title")
-                title.set_ellipsize(3)
-                title.set_hexpand(True)
-                rb.pack_start(cls, False, False, 0)
-                rb.pack_start(title, True, True, 0)
-                row.add(rb)
-                row.connect("clicked", self.on_window, w["id"])
-                self.wsbox.pack_start(row, False, False, 0)
+        for n, name in enumerate(sorted(buckets, key=int)):
+            self.wsbox.attach(self.make_card(name, buckets[name], name == current), n % 2, n // 2, 1, 1)
         self.wsbox.show_all()
+
+    def make_card(self, name, wins, is_current):
+        """One workspace as a bordered rectangle: number + count, then its windows."""
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        card.get_style_context().add_class("card-current" if is_current else "card")
+        head = Gtk.Button()
+        head.connect("clicked", self.on_workspace, name)
+        hb = Gtk.Box(spacing=6)
+        num = label(name, "ws-head")
+        if is_current:
+            num.get_style_context().add_class("current")
+        cnt = label(f"{len(wins)} ventana{'s' if len(wins) != 1 else ''}" if wins else "vacío",
+                    "card-count", 1.0)
+        hb.pack_start(num, False, False, 0)
+        hb.pack_start(cnt, True, True, 0)
+        head.add(hb)
+        card.pack_start(head, False, False, 0)
+        for w in wins[:6]:
+            row = Gtk.Button()
+            row.get_style_context().add_class("win")
+            rb = Gtk.Box(spacing=6)
+            rb.pack_start(icon_widget(window_icon_name(w["cls"]), 18), False, False, 0)
+            title = label(w["cls"], "win-cls")
+            title.set_ellipsize(3)
+            title.set_hexpand(True)
+            rb.pack_start(title, True, True, 0)
+            row.add(rb)
+            row.connect("clicked", self.on_window, w["id"])
+            card.pack_start(row, False, False, 0)
+        if len(wins) > 6:
+            card.pack_start(label(f"+{len(wins) - 6} más", "card-count"), False, False, 0)
+        return card
 
     def on_workspace(self, _b, name):
         subprocess.run(["i3-msg", f"workspace number {name}"], capture_output=True)
