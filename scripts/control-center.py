@@ -13,6 +13,7 @@ from gi.repository import GLib, Gtk  # noqa: E402
 # Nerd Font glyphs (Font Awesome range)
 I_WIFI, I_BT, I_LOCK, I_OK = chr(0xF1EB), chr(0xF293), chr(0xF023), chr(0xF00C)
 I_SYNC, I_LINK, I_UNLINK, I_ADD = chr(0xF021), chr(0xF0C1), chr(0xF127), chr(0xF055)
+I_DOWN, I_UP = chr(0xF078), chr(0xF077)  # chevrons to fold/unfold a list
 I_VOL, I_MUTE, I_SUN, I_TV = chr(0xF028), chr(0xF026), chr(0xF185), chr(0xF26C)
 I_MOON, I_REBOOT, I_OFF = chr(0xF186), chr(0xF2F1), chr(0xF011)
 
@@ -140,7 +141,7 @@ def bt_pair(mac):
 class ControlCenter(Gtk.Window):
     def __init__(self):
         super().__init__(title="Control Center")
-        self.set_default_size(380, 640)
+        self.set_default_size(380, -1)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.set_resizable(False)
         self.connect("destroy", Gtk.main_quit)
@@ -166,9 +167,13 @@ class ControlCenter(Gtk.Window):
         self.wifi_switch.connect("notify::active", self.on_wifi_switch)
         head.pack_end(self.wifi_switch, False, False, 0)
         head.pack_end(btn(I_SYNC, lambda _b: self.load_wifi()), False, False, 0)
+        self.wifi_fold = btn(I_DOWN, lambda _b: self.toggle_fold(self.wifi_rev, self.wifi_fold))
+        head.pack_end(self.wifi_fold, False, False, 0)
         root.pack_start(head, False, False, 0)
         self.wifi_list = self.make_list(self.on_wifi_row)
-        root.pack_start(self.wifi_list.scroll, False, False, 0)
+        self.wifi_rev = Gtk.Revealer(reveal_child=False)
+        self.wifi_rev.add(self.wifi_list.scroll)
+        root.pack_start(self.wifi_rev, False, False, 0)
 
         root.pack_start(sep(), False, False, 4)
 
@@ -180,9 +185,13 @@ class ControlCenter(Gtk.Window):
         head.pack_end(self.bt_switch, False, False, 0)
         head.pack_end(btn(I_ADD, lambda _b: self.scan_bt()), False, False, 0)
         head.pack_end(btn(I_SYNC, lambda _b: self.load_bt()), False, False, 0)
+        self.bt_fold = btn(I_DOWN, lambda _b: self.toggle_fold(self.bt_rev, self.bt_fold))
+        head.pack_end(self.bt_fold, False, False, 0)
         root.pack_start(head, False, False, 0)
         self.bt_list = self.make_list(self.on_bt_row)
-        root.pack_start(self.bt_list.scroll, False, False, 0)
+        self.bt_rev = Gtk.Revealer(reveal_child=False)
+        self.bt_rev.add(self.bt_list.scroll)
+        root.pack_start(self.bt_rev, False, False, 0)
 
         root.pack_start(sep(), False, False, 4)
 
@@ -223,6 +232,13 @@ class ControlCenter(Gtk.Window):
         GLib.timeout_add_seconds(5, self.refresh_fast)
 
     # ---- lists -----------------------------------------------------------
+    @staticmethod
+    def toggle_fold(revealer, button):
+        """Fold or unfold a device/network list and flip the chevron."""
+        on = not revealer.get_reveal_child()
+        revealer.set_reveal_child(on)
+        button.get_child().set_text(I_UP if on else I_DOWN)
+
     def make_list(self, handler):
         lb = Gtk.ListBox()
         lb.set_selection_mode(Gtk.SelectionMode.NONE)
