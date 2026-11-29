@@ -423,6 +423,10 @@ bar_delimiter = 59
                 pos_us = float(playerctl("position")) * 1_000_000
             except ValueError:
                 pos_us = 0
+            # Firefox does not report duration or position: hide the timeline when unknown
+            has_time = bool(self.length_us)
+            for w in (self.scale, self.t_now, self.t_len):
+                w.set_visible(has_time)
             if self.length_us:
                 self.scale.set_range(0, self.length_us / 1_000_000)
             if not self.seeking:
