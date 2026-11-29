@@ -64,6 +64,8 @@ exec --no-startup-id python3 ~/.local/bin/system-widget.py
 # Music widget (pill that expands to a card), top center under the bar
 for_window [title="^widget-player$"] floating enable, border pixel 0
 for_window [title="^widget-settings$"] floating enable, border pixel 0
+# Cast (Pantallas en red) from the control center: hidden in the scratchpad, shown under the cast button
+for_window [class="^gnome-network-displays$"] floating enable, move scratchpad
 
 # Voxtype: Mod+t starts/stops dictation (text is typed where the cursor is)
 bindsym $mod+t exec --no-startup-id voxtype record toggle

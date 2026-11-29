@@ -43,6 +43,9 @@ entry { background: #383838; color: #d6d3e4; border: none; border-radius: 0; }
 
 
 TILE_CSS = b"""
+button.dnd:checked { background: #6fc3c8; border-color: #6fc3c8; }
+button.dnd:checked label { color: #272727; }
+
 .tile { background-color: #383838; border-radius: 0; padding: 12px; }
 .tile-icon { font-size: 16pt; color: #6fc3c8; }
 .tile-title { font-weight: bold; font-size: 11pt; }
@@ -208,6 +211,7 @@ class ControlCenter(Gtk.Window):
 
         # --- do not disturb: dunst pauses notifications
         self.dnd = Gtk.ToggleButton(label=f"{I_BELL_OFF}  No molestar")
+        self.dnd.get_style_context().add_class("dnd")
         self.dnd.connect("toggled", self.on_dnd)
         root.pack_start(self.dnd, False, False, 0)
 
@@ -448,11 +452,17 @@ class ControlCenter(Gtk.Window):
         if self.guard:
             return
         run_quiet(["dunstctl", "set-paused", "true" if button.get_active() else "false"])
+        self.set_dnd_label(button.get_active())
+
+    def set_dnd_label(self, on):
+        self.dnd.set_label(f"{I_BELL_OFF}  No molestar: activo" if on else f"{I_BELL_OFF}  No molestar")
 
     def refresh_fast(self):
         self.guard = True
         try:
-            self.dnd.set_active(out(["dunstctl", "is-paused"]) == "true")
+            paused = out(["dunstctl", "is-paused"]) == "true"
+            self.dnd.set_active(paused)
+            self.set_dnd_label(paused)
             self.wifi_switch.set_active(wifi_enabled())
             self.bt_switch.set_active(bt_powered())
             current = out(["powerprofilesctl", "get"])
@@ -487,9 +497,8 @@ class ControlCenter(Gtk.Window):
             run_quiet(["brightnessctl", "set", f"{int(scale.get_value())}%"])
 
     def on_cast(self, _b):
-        if shutil.which("gnome-network-displays"):
-            subprocess.Popen(["gnome-network-displays"], start_new_session=True,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen([os.path.expanduser("~/.local/bin/cast-toggle.sh")], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def on_reboot(self, _b):
         if self.confirm():
