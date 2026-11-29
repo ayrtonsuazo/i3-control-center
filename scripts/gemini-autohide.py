@@ -13,7 +13,7 @@ import gi
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk  # noqa: E402
 
-CRIT = '[class="^org\\.mozilla\\.firefox$" title="^Google Gemini"]'
+CRIT = '[class="^org\\.mozilla\\.firefox$" title="Google Gemini — Mozilla Firefox$"]'
 BAR_HEIGHT = 40  # clicks above this y are on the bar, ignored
 POLL = 0.08
 
@@ -27,7 +27,7 @@ def gemini_geometry():
         if node.get("type") == "workspace":
             ws = node.get("name", "")
         props = node.get("window_properties") or {}
-        if props.get("class") == "org.mozilla.firefox" and (node.get("name") or "").startswith("Google Gemini"):
+        if props.get("class") == "org.mozilla.firefox" and (node.get("name") or "").endswith("Google Gemini — Mozilla Firefox"):
             r = node["rect"]
             found["g"] = (ws != "__i3_scratch", r["x"], r["y"], r["width"], r["height"])
             return

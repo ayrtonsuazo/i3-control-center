@@ -96,7 +96,7 @@ for_window [class="^(?!(Polybar|i3bar)$)" title="^(?!widget-)"] move container t
 exec --no-startup-id python3 ~/.local/bin/gemini-autohide.py
 
 # Gemini web app (bar icon next to the menu): hidden in the scratchpad, shown from the icon
-for_window [class="^org\.mozilla\.firefox$" title="^Google Gemini"] floating enable, move scratchpad
+for_window [class="^org\.mozilla\.firefox$" title="Google Gemini — Mozilla Firefox$"] floating enable, move scratchpad
 
 # LocalSend: the real app is hidden in the scratchpad and shown from the bar icon
 for_window [class="^Org\.localsend\.localsend_app$"] move scratchpad

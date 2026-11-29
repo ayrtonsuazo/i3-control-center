@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Bar icon: show or hide the Gemini window (Firefox "gemini-widget" profile, page only) under the icon.
-crit='[class="^org\.mozilla\.firefox$" title="^Google Gemini"]'
+crit='[class="^org\.mozilla\.firefox$" title="Google Gemini — Mozilla Firefox$"]'
 find_state() {  # prints "scratch" if the window is in the scratchpad, "shown" if visible, "" if absent
   i3-msg -t get_tree | python3 -c '
 import json,sys
 def walk(n,ws):
     if n.get("type")=="workspace": ws=n.get("name","")
-    if (n.get("name") or "").startswith("Google Gemini"):
+    if (n.get("name") or "").endswith("Google Gemini — Mozilla Firefox"):
         print("scratch" if ws=="__i3_scratch" else "shown"); sys.exit(0)
     for k in ("nodes","floating_nodes"):
         for c in n.get(k,[]): walk(c,ws)
