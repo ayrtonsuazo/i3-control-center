@@ -101,6 +101,9 @@ for_window [class="^(?!(Polybar|i3bar)$)" title="^(?!widget-)"] move container t
 # Sunshine (streaming host for Moonlight, e.g. iPad): X11 capture, started once per session
 exec --no-startup-id sh -c 'pgrep -x sunshine >/dev/null || env -u WAYLAND_DISPLAY sunshine'
 
+# AirPlay receiver (iPad / iPhone screen mirroring), started once per session
+exec --no-startup-id sh -c 'pgrep -x uxplay >/dev/null || uxplay -n "Laptop Ayrton" -nh'
+
 # Gemini: hides when focus moves elsewhere
 exec --no-startup-id python3 ~/.local/bin/gemini-autohide.py
 
