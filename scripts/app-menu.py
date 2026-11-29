@@ -21,6 +21,8 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 GLib.set_prgname("widget-appmenu")
 
 COLS, ROWS = 4, 5
+PAGE = COLS * ROWS
+I_PREV, I_NEXT = chr(0xF053), chr(0xF054)
 TILE_W, TILE_H = 104, 92
 ICON = 40
 RIGHT_W = 290
@@ -46,6 +48,8 @@ entry {{ background: {PALETTE['sel']}; border: none; border-radius: 0; padding: 
 .win-cls {{ color: {PALETTE['cyan']}; }}
 .win-title {{ color: {PALETTE['muted']}; font-size: 8pt; }}
 .sep {{ background-color: {PALETTE['border']}; min-height: 1px; }}
+.dot {{ color: {PALETTE['muted']}; padding: 0 2px; }}
+.dot-on {{ color: {PALETTE['cyan']}; padding: 0 2px; }}
 button {{ background: transparent; border: none; border-radius: 0; padding: 0; box-shadow: none; }}
 scrolledwindow {{ background: transparent; }}
 """
@@ -212,11 +216,23 @@ class AppMenu(Gtk.Window):
         left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.search = Gtk.Entry()
         self.search.set_placeholder_text("buscar app")
-        self.search.connect("changed", lambda _e: self.build_grid())
+        self.search.connect("changed", lambda _e: (setattr(self, "page", 0), self.build_grid()))
         self.search.connect("activate", lambda _e: self.launch_first())
         left.pack_start(self.search, False, False, 0)
         self.grid = Gtk.Grid(column_spacing=6, row_spacing=6, column_homogeneous=True)
         left.pack_start(self.grid, False, False, 0)
+        # pager: arrows and one dot per page
+        self.page = 0
+        pager = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+        self.prev_btn = Gtk.Button(label=I_PREV)
+        self.prev_btn.connect("clicked", lambda _b: self.go_page(self.page - 1))
+        self.next_btn = Gtk.Button(label=I_NEXT)
+        self.next_btn.connect("clicked", lambda _b: self.go_page(self.page + 1))
+        self.dots = Gtk.Box(spacing=4)
+        pager.pack_start(self.prev_btn, False, False, 0)
+        pager.pack_start(self.dots, False, False, 0)
+        pager.pack_start(self.next_btn, False, False, 0)
+        left.pack_start(pager, False, False, 0)
         root.pack_start(left, False, False, 0)
 
         sep = Gtk.Box()
@@ -232,17 +248,41 @@ class AppMenu(Gtk.Window):
         scroll.set_propagate_natural_height(True)
         self.wsbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         scroll.add(self.wsbox)
-        root.pack_start(scroll, True, True, 0)
+        root.pack_start(scroll, False, False, 0)  # fixed width column on the right
 
     # ---- grid -----------------------------------------------------------
-    def filtered_apps(self):
+    def all_filtered(self):
         text = self.search.get_text().strip().lower()
-        apps = [a for a in self.apps if text in a["name"].lower()] if text else self.apps
-        return apps[:COLS * ROWS]
+        return [a for a in self.apps if text in a["name"].lower()] if text else self.apps
+
+    def page_count(self):
+        return max(1, -(-len(self.all_filtered()) // PAGE))
+
+    def go_page(self, page):
+        self.page = max(0, min(page, self.page_count() - 1))
+        self.build_grid()
+
+    def filtered_apps(self):
+        apps = self.all_filtered()
+        return apps[self.page * PAGE:(self.page + 1) * PAGE]
+
+    def update_pager(self):
+        total = self.page_count()
+        for child in self.dots.get_children():
+            self.dots.remove(child)
+        for i in range(total):
+            dot = Gtk.Button(label="●" if i == self.page else "○")
+            dot.get_style_context().add_class("dot-on" if i == self.page else "dot")
+            dot.connect("clicked", lambda _b, n=i: self.go_page(n))
+            self.dots.pack_start(dot, False, False, 0)
+        self.prev_btn.set_sensitive(self.page > 0)
+        self.next_btn.set_sensitive(self.page < total - 1)
+        self.dots.show_all()
 
     def build_grid(self):
         for child in self.grid.get_children():
             self.grid.remove(child)
+        self.update_pager()
         for n, app in enumerate(self.filtered_apps()):
             tile = Gtk.Button()
             tile.get_style_context().add_class("tile")
@@ -320,6 +360,7 @@ class AppMenu(Gtk.Window):
 
     def open_menu(self):
         self.search.set_text("")
+        self.page = 0
         self.build_grid()
         self.build_workspaces()
         self.move(self.pointer_x(), 40)  # placed before showing
