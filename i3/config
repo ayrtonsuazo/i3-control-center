@@ -92,6 +92,9 @@ exec --no-startup-id python3 ~/.local/bin/calendar-widget.py --notify
 # New windows open on the workspace you are on (also for single-instance apps like Chrome and Sublime)
 for_window [class="^(?!(Polybar|i3bar)$)" title="^(?!widget-)"] move container to workspace current
 
+# Gemini web app (bar icon next to the menu): hidden in the scratchpad, shown from the icon
+for_window [instance="^crx_aenkghcjmafhmiloejakejkpbhaipmjc$"] move scratchpad
+
 # LocalSend: the real app is hidden in the scratchpad and shown from the bar icon
 for_window [class="^Org\.localsend\.localsend_app$"] move scratchpad
 
