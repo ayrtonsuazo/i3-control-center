@@ -130,7 +130,7 @@ bindsym $mod+n exec --no-startup-id thunar
 bindsym $mod+m exec --no-startup-id geary
 
 # kill focused window
-bindsym $mod+q kill
+bindsym $mod+q exec --no-startup-id python3 ~/.local/bin/kill-window.py
 
 # Application launcher (fuzzy search; see ~/.config/rofi/config.rasi)
 bindsym $mod+d exec --no-startup-id sh -c 'if command -v rofi >/dev/null 2>&1; then rofi -show drun; else dmenu_run; fi'
