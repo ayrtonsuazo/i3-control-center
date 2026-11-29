@@ -57,6 +57,13 @@ scale slider { background: #e5707a; border-radius: 0; min-width: 10px; min-heigh
 CURRENT_PLAYER = ""  # chosen by mpris-pick.sh (e.g. YouTube Music in Chrome, or SimpMusic)
 
 
+def source_label(name):
+    """Header text for the player: YouTube Music runs as a Chrome app or in Firefox."""
+    if name.startswith(("chromium", "firefox")):
+        return "YouTube Music"
+    return name.capitalize()
+
+
 def pick_player():
     global CURRENT_PLAYER
     try:
@@ -379,10 +386,15 @@ bar_delimiter = 59
 
     # ---- state -------------------------------------------------------------
     def refresh(self):
+        global CURRENT_PLAYER
         fmt = "{{playerName}}|{{status}}|{{artist}}|{{title}}|{{mpris:artUrl}}|{{mpris:length}}"
-        pick_player()
+        # choosing a player spawns several processes: do it only every 5 ticks or when none is set
+        self.ticks = getattr(self, "ticks", 0) + 1
+        if not CURRENT_PLAYER or self.ticks % 5 == 0:
+            pick_player()
         data = playerctl("metadata", "--format", fmt)
         if not data:
+            CURRENT_PLAYER = ""  # pick again on the next tick
             self.pill_title.set_text("sin reproducción")
             self.card_title.set_text("sin reproducción")
             self.card_artist.set_text("")
@@ -394,7 +406,7 @@ bar_delimiter = 59
         name, status, artist, title, art_url, length = (data.split("|") + [""] * 6)[:6]
         self.last_track = f"{artist} - {title}" if artist else title
         self.pill_title.set_text(self.last_track)
-        self.card_head.set_text("YouTube Music" if name.startswith("chromium") else name.capitalize())
+        self.card_head.set_text(source_label(name))
         self.card_title.set_text(title)
         self.card_artist.set_text(artist)
         icon = I_PAUSE if status == "Playing" else I_PLAY
