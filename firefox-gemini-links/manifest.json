@@ -1,0 +1,11 @@
+{
+  "manifest_version": 2,
+  "name": "Gemini links to Chrome",
+  "version": "1.0",
+  "description": "Opens links from the Gemini widget in Google Chrome instead of a new Firefox tab.",
+  "permissions": ["webNavigation", "tabs", "nativeMessaging"],
+  "background": { "scripts": ["background.js"] },
+  "browser_specific_settings": {
+    "gecko": { "id": "gemini-links@ayrton.local", "strict_min_version": "115.0" }
+  }
+}
