@@ -40,6 +40,16 @@ entry { background: #3a3750; color: #d6d3e4; border: none; border-radius: 0; }
 """
 
 
+TILE_CSS = b"""
+.tile { background-color: #3a3750; border-radius: 16px; padding: 12px; }
+.tile-icon { font-size: 16pt; color: #6fc3c8; }
+.tile-title { font-weight: bold; font-size: 11pt; }
+.tile-status { color: #8e89a8; font-size: 8pt; }
+button.active { background-color: #6fc3c8; color: #2b2938; }
+button.active label { color: #2b2938; }
+"""
+
+
 def out(cmd, timeout=12):
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -155,47 +165,53 @@ class ControlCenter(Gtk.Window):
         provider.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        extra = Gtk.CssProvider()
+        extra.load_from_data(TILE_CSS)
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), extra, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         for side in ("top", "bottom", "start", "end"):
             getattr(root, f"set_margin_{side}")(14)
         self.add(root)
 
-        # Wi-Fi
-        head = Gtk.Box(spacing=10)
-        head.pack_start(icon(I_WIFI), False, False, 0)
-        self.wifi_switch = Gtk.Switch()
-        self.wifi_switch.connect("notify::active", self.on_wifi_switch)
-        head.pack_end(self.wifi_switch, False, False, 0)
-        head.pack_end(btn(I_SYNC, lambda _b: self.load_wifi()), False, False, 0)
-        self.wifi_fold = btn(I_DOWN, lambda _b: self.toggle_fold(self.wifi_rev, self.wifi_fold))
-        head.pack_end(self.wifi_fold, False, False, 0)
-        root.pack_start(head, False, False, 0)
+        # --- Wi-Fi and Bluetooth tiles, side by side
+        tiles = Gtk.Box(spacing=10, homogeneous=True)
+        self.wifi_tile, self.wifi_switch, self.wifi_status, self.wifi_fold = self.make_tile(
+            I_WIFI, "Wi-Fi", self.on_wifi_switch,
+            lambda _b: self.toggle_fold(self.wifi_rev, self.wifi_fold), lambda _b: self.load_wifi())
+        self.bt_tile, self.bt_switch, self.bt_status, self.bt_fold = self.make_tile(
+            I_BT, "Bluetooth", self.on_bt_switch,
+            lambda _b: self.toggle_fold(self.bt_rev, self.bt_fold), lambda _b: self.load_bt())
+        tiles.pack_start(self.wifi_tile, True, True, 0)
+        tiles.pack_start(self.bt_tile, True, True, 0)
+        root.pack_start(tiles, False, False, 0)
+
+        # expandable lists under the tiles (folded by default)
         self.wifi_list = self.make_list(self.on_wifi_row)
         self.wifi_rev = Gtk.Revealer(reveal_child=False)
         self.wifi_rev.add(self.wifi_list.scroll)
         root.pack_start(self.wifi_rev, False, False, 0)
-
-        root.pack_start(sep(), False, False, 4)
-
-        # Bluetooth
-        head = Gtk.Box(spacing=10)
-        head.pack_start(icon(I_BT), False, False, 0)
-        self.bt_switch = Gtk.Switch()
-        self.bt_switch.connect("notify::active", self.on_bt_switch)
-        head.pack_end(self.bt_switch, False, False, 0)
-        head.pack_end(btn(I_ADD, lambda _b: self.scan_bt()), False, False, 0)
-        head.pack_end(btn(I_SYNC, lambda _b: self.load_bt()), False, False, 0)
-        self.bt_fold = btn(I_DOWN, lambda _b: self.toggle_fold(self.bt_rev, self.bt_fold))
-        head.pack_end(self.bt_fold, False, False, 0)
-        root.pack_start(head, False, False, 0)
         self.bt_list = self.make_list(self.on_bt_row)
         self.bt_rev = Gtk.Revealer(reveal_child=False)
         self.bt_rev.add(self.bt_list.scroll)
         root.pack_start(self.bt_rev, False, False, 0)
 
-        root.pack_start(sep(), False, False, 4)
+        # --- power profile
+        prof = Gtk.Box(spacing=6, homogeneous=True)
+        self.prof_btns = {}
+        for key, glyph, name in (("power-saver", chr(0xF06C), "Ahorro"),
+                                 ("balanced", chr(0xF24E), "Normal"),
+                                 ("performance", chr(0xF0E7), "Potencia")):
+            b = Gtk.Button(label=glyph)
+            b.set_tooltip_text(name)
+            b.connect("clicked", lambda _b, k=key: (run_quiet(["powerprofilesctl", "set", k]), self.refresh_fast()))
+            self.prof_btns[key] = b
+            prof.pack_start(b, True, True, 0)
+        root.pack_start(prof, False, False, 0)
 
-        # Volume and brightness
+        root.pack_start(sep(), False, False, 2)
+
+        # --- volume and brightness
         vol = Gtk.Box(spacing=10)
         self.mute_btn = btn(I_VOL, self.on_mute)
         self.vol = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 150, 1)
@@ -215,9 +231,9 @@ class ControlCenter(Gtk.Window):
         bri.pack_start(self.bright, True, True, 0)
         root.pack_start(bri, False, False, 0)
 
-        root.pack_start(sep(), False, False, 4)
+        root.pack_start(sep(), False, False, 2)
 
-        # Cast and power
+        # --- cast and power
         bottom = Gtk.Box(spacing=8, homogeneous=True)
         bottom.pack_start(btn(I_TV, self.on_cast), True, True, 0)
         bottom.pack_start(btn(I_MOON, lambda _b: run_quiet(["systemctl", "suspend"])), True, True, 0)
@@ -232,6 +248,32 @@ class ControlCenter(Gtk.Window):
         GLib.timeout_add_seconds(5, self.refresh_fast)
 
     # ---- lists -----------------------------------------------------------
+    def make_tile(self, glyph, title, on_switch, on_fold, on_sync):
+        """A rounded-square tile: icon, switch, status line and a fold chevron."""
+        tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        tile.get_style_context().add_class("tile")
+        top = Gtk.Box(spacing=8)
+        ic = Gtk.Label(label=glyph)
+        ic.get_style_context().add_class("tile-icon")
+        sw = Gtk.Switch()
+        sw.connect("notify::active", on_switch)
+        top.pack_start(ic, False, False, 0)
+        top.pack_end(sw, False, False, 0)
+        name = Gtk.Label(label=title, xalign=0)
+        name.get_style_context().add_class("tile-title")
+        status = Gtk.Label(label="", xalign=0)
+        status.get_style_context().add_class("tile-status")
+        status.set_ellipsize(3)
+        foot = Gtk.Box(spacing=4)
+        foot.pack_start(status, True, True, 0)
+        fold = btn(I_DOWN, on_fold)
+        foot.pack_end(fold, False, False, 0)
+        foot.pack_end(btn(I_SYNC, on_sync), False, False, 0)
+        tile.pack_start(top, False, False, 0)
+        tile.pack_start(name, False, False, 0)
+        tile.pack_start(foot, False, False, 0)
+        return tile, sw, status, fold
+
     @staticmethod
     def toggle_fold(revealer, button):
         """Fold or unfold a device/network list and flip the chevron."""
@@ -304,6 +346,8 @@ class ControlCenter(Gtk.Window):
             items.append({"name": f"{n['ssid']}  {n['signal']}", "glyph": glyph,
                           "on": n["active"], "extra": extra, "payload": n})
         self.fill(self.wifi_list, items)
+        active = next((n["ssid"] for n in nets if n["active"]), "")
+        self.wifi_status.set_text(active or "sin conexión")
         return False
 
     def on_wifi_row(self, _lb, row):
@@ -356,6 +400,8 @@ class ControlCenter(Gtk.Window):
             glyph = I_OK if d["connected"] else (I_LINK if d["paired"] else I_ADD)
             items.append({"name": d["name"], "glyph": glyph, "on": d["connected"], "payload": d})
         self.fill(self.bt_list, items)
+        connected = next((d["name"] for d in devs if d["connected"]), "")
+        self.bt_status.set_text(connected or "sin conexión")
         return False
 
     def scan_bt(self):
@@ -384,6 +430,12 @@ class ControlCenter(Gtk.Window):
         try:
             self.wifi_switch.set_active(wifi_enabled())
             self.bt_switch.set_active(bt_powered())
+            current = out(["powerprofilesctl", "get"])
+            for key, b in self.prof_btns.items():
+                if key == current:
+                    b.get_style_context().add_class("active")
+                else:
+                    b.get_style_context().remove_class("active")
             vol_txt = out(["pactl", "get-sink-volume", "@DEFAULT_SINK@"])
             pct = next((int(p.rstrip("%")) for p in vol_txt.split() if p.endswith("%") and p.rstrip("%").isdigit()), None)
             if pct is not None:
