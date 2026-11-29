@@ -6,6 +6,7 @@ the close button quits it. First section: wallpaper (thumbnails of ~/Imágenes/W
 """
 import hashlib
 import os
+import re
 import signal
 import subprocess
 import threading
@@ -23,7 +24,7 @@ THUMB = 180
 WALL_DIR = os.path.expanduser("~/Imágenes/Wallpapers")
 WALL_FILE = os.path.expanduser("~/.config/wallpaper.path")
 CACHE = os.path.expanduser("~/.cache/settings-widget")
-I_GEAR, I_CLOSE, I_WALL = chr(0xF013), chr(0xF00D), chr(0xF03E)
+I_GEAR, I_CLOSE, I_WALL, I_MON, I_REFRESH = chr(0xF013), chr(0xF00D), chr(0xF03E), chr(0xF108), chr(0xF021)
 
 CSS = b"""
 window { background-color: #272727; border: 1px solid #383838; }
@@ -69,6 +70,27 @@ def thumb_for(path):
         pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, THUMB, THUMB, True)
         pix.savev(out, "jpeg", [], [])
     return out
+
+
+def xrandr_outputs():
+    """Outputs from `xrandr --query`: name, primary, active, current size and unique modes."""
+    text = subprocess.run(["xrandr", "--query"], capture_output=True, text=True).stdout
+    outs, cur = [], None
+    for line in text.splitlines():
+        if line and not line.startswith(" "):
+            parts = line.split()
+            if len(parts) >= 2 and parts[1] == "connected":
+                geom = next((p for p in parts if re.match(r"\d+x\d+\+", p)), "")
+                cur = {"name": parts[0], "primary": "primary" in parts, "active": bool(geom),
+                       "size": geom.split("+")[0] if geom else "", "modes": []}
+                outs.append(cur)
+            else:
+                cur = None
+        elif cur is not None:
+            fields = line.split()
+            if fields and re.match(r"\d+x\d+$", fields[0]) and fields[0] not in cur["modes"]:
+                cur["modes"].append(fields[0])
+    return outs
 
 
 def set_wallpaper(path):
@@ -124,7 +146,8 @@ class Settings(Gtk.Window):
         self.stack = Gtk.Stack()
         self.stack.set_hexpand(True)
         self.section_btns = {}
-        sections = [("wallpaper", I_WALL, "Fondo de pantalla", self.build_wallpaper())]
+        sections = [("wallpaper", I_WALL, "Fondo de pantalla", self.build_wallpaper()),
+                    ("displays", I_MON, "Pantallas", self.build_displays())]
         for name, glyph, text, page in sections:
             self.stack.add_named(page, name)
             b = Gtk.Button(label=f"{glyph}  {text}")
@@ -208,6 +231,81 @@ class Settings(Gtk.Window):
                 add_class(btn, "sel")
             else:
                 btn.get_style_context().remove_class("sel")
+
+    # ---- displays section --------------------------------------------------
+    def build_displays(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        head = Gtk.Box(spacing=8)
+        heading = Gtk.Label(label="Pantallas", xalign=0)
+        add_class(heading, "title")
+        head.pack_start(heading, True, True, 0)
+        refresh = Gtk.Button(label=I_REFRESH)
+        refresh.connect("clicked", lambda _b: self.refresh_displays())
+        head.pack_end(refresh, False, False, 0)
+        box.pack_start(head, False, False, 0)
+        hint = Gtk.Label(label="Resolución, pantalla principal y encender o apagar. Los cambios valen hasta reiniciar.",
+                         xalign=0)
+        hint.set_line_wrap(True)
+        add_class(hint, "muted")
+        box.pack_start(hint, False, False, 0)
+        self.disp_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.pack_start(self.disp_box, False, False, 0)
+        self.refresh_displays()
+        return box
+
+    def refresh_displays(self):
+        for child in self.disp_box.get_children():
+            self.disp_box.remove(child)
+        outs = xrandr_outputs()
+        active = [o for o in outs if o["active"]]
+        if not outs:
+            self.disp_box.pack_start(Gtk.Label(label="No se detectaron pantallas (xrandr).", xalign=0), False, False, 0)
+        for out in outs:
+            self.disp_box.pack_start(self.display_row(out, len(active)), False, False, 0)
+        self.disp_box.show_all()
+
+    def display_row(self, out, n_active):
+        frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        add_class(frame, "tile")
+        top = Gtk.Box(spacing=8)
+        name = Gtk.Label(label=out["name"] + ("  · principal" if out["primary"] else ""), xalign=0)
+        add_class(name, "title")
+        top.pack_start(name, True, True, 0)
+        state = Gtk.Button(label="Apagar" if out["active"] else "Encender")
+        if out["active"] and n_active <= 1:
+            state.set_sensitive(False)  # never switch off the last active screen
+            state.set_tooltip_text("Es la única pantalla activa")
+        state.connect("clicked", lambda _b: self.run_xrandr(
+            ["--output", out["name"], "--off"] if out["active"] else ["--output", out["name"], "--auto"]))
+        top.pack_end(state, False, False, 0)
+        frame.pack_start(top, False, False, 0)
+
+        if out["active"]:
+            row = Gtk.Box(spacing=8)
+            combo = Gtk.ComboBoxText()
+            for mode in out["modes"]:
+                combo.append_text(mode)
+            if out["size"] in out["modes"]:
+                combo.set_active(out["modes"].index(out["size"]))
+            apply_btn = Gtk.Button(label="Aplicar resolución")
+            apply_btn.connect("clicked", lambda _b: self.run_xrandr(
+                ["--output", out["name"], "--mode", combo.get_active_text() or out["size"]]))
+            row.pack_start(combo, True, True, 0)
+            row.pack_start(apply_btn, False, False, 0)
+            frame.pack_start(row, False, False, 0)
+            if not out["primary"]:
+                prim = Gtk.Button(label="Hacer principal")
+                prim.connect("clicked", lambda _b: self.run_xrandr(["--output", out["name"], "--primary"]))
+                frame.pack_start(prim, False, False, 0)
+        return frame
+
+    def run_xrandr(self, args):
+        def work():
+            subprocess.run(["xrandr"] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run([os.path.expanduser("~/.local/bin/wallpaper-restore.sh")],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            GLib.idle_add(self.refresh_displays)
+        threading.Thread(target=work, daemon=True).start()
 
     # ---- window behaviour --------------------------------------------------
     def on_drag(self, _w, event):
