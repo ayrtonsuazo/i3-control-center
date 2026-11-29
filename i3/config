@@ -92,8 +92,8 @@ exec --no-startup-id python3 ~/.local/bin/calendar-widget.py --notify
 # New windows open on the workspace you are on (also for single-instance apps like Chrome and Sublime)
 for_window [class="^(?!(Polybar|i3bar)$)" title="^(?!widget-)"] move container to workspace current
 
-# LocalSend panel (bar icon at the right): floating
-for_window [title="^widget-localsend$"] floating enable, border pixel 0
+# LocalSend: the real app is hidden in the scratchpad and shown from the bar icon
+for_window [class="^Org\.localsend\.localsend_app$"] move scratchpad
 
 # App menu (bar menu icon): floating, placed under the icon by the app itself
 for_window [title="^widget-appmenu$"] floating enable, border pixel 0
