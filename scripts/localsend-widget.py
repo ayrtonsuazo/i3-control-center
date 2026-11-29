@@ -32,7 +32,7 @@ PORT = 53317
 MCAST = "224.0.0.167"
 PREFS = os.path.expanduser(f"~/.var/app/{APP_ID}/data/{APP_ID}/shared_preferences.json")
 DEVICE_TTL = 30  # seconds a device stays listed after its last announcement
-W = 380
+W = 520
 I_OPEN, I_CLOSE, I_SEND, I_UP, I_FOLDER = chr(0xF04B), chr(0xF00D), chr(0xF1D8), chr(0xF093), chr(0xF07C)
 I_DESK, I_PHONE = chr(0xF108), chr(0xF10B)
 
@@ -221,55 +221,62 @@ class LocalSendPanel(Gtk.Window):
         self.discovery = Discovery()
         self.sending = False
 
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         for side in ("top", "bottom", "start", "end"):
             getattr(root, f"set_margin_{side}")(12)
         self.add(root)
 
-        # header: status and open/close
+        # left column: status, drop zone, received
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        left.set_size_request(240, -1)
         head = Gtk.Box(spacing=8)
         head.pack_start(label(chr(0xF1D8) + "  LocalSend", "title"), False, False, 0)
-        self.status = label("", "muted", 1.0)
-        self.status.set_hexpand(True)
-        head.pack_start(self.status, True, True, 0)
         self.toggle_btn = Gtk.Button()
         self.toggle_btn.connect("clicked", self.on_toggle_app)
         head.pack_end(self.toggle_btn, False, False, 0)
-        root.pack_start(head, False, False, 0)
-        root.pack_start(label(f"tu nombre: {ALIAS}", "muted"), False, False, 0)
-        root.pack_start(self.separator(), False, False, 2)
+        left.pack_start(head, False, False, 0)
+        self.status = label("", "muted")
+        left.pack_start(self.status, False, False, 0)
+        left.pack_start(label(f"tu nombre: {ALIAS}", "muted"), False, False, 0)
 
-        # drop zone: drag files here, then choose the device
         self.drop = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.drop.get_style_context().add_class("drop")
-        self.drop.pack_start(label(I_UP + "   arrastra archivos aquí", None, 0.5), False, False, 0)
+        self.drop.pack_start(label(I_UP + "   arrastra aquí", None, 0.5), False, False, 0)
         self.drop.pack_start(label("y elige el equipo", "muted", 0.5), False, False, 0)
-        self.drop.set_halign(Gtk.Align.FILL)
-        root.pack_start(self.drop, False, False, 0)
+        left.pack_start(self.drop, True, True, 0)
         self.drop.drag_dest_set(Gtk.DestDefaults.ALL,
                                 [Gtk.TargetEntry.new("text/uri-list", 0, 0)], Gdk.DragAction.COPY)
         self.drop.connect("drag-data-received", self.on_drop)
         self.drop.connect("drag-motion", self.on_drag_motion)
         self.drop.connect("drag-leave", lambda *_a: self.set_drop_style(False))
 
-        root.pack_start(label("cerca de ti", "muted"), False, False, 0)
-        self.devices_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        root.pack_start(self.devices_box, False, False, 0)
-
-        root.pack_start(self.separator(), False, False, 2)
-        recv = Gtk.Box(spacing=8)
+        left.pack_start(self.separator(), False, False, 2)
         self.recv_label = label("", None)
-        self.recv_label.set_hexpand(True)
-        recv.pack_start(self.recv_label, True, True, 0)
-        open_dir = Gtk.Button(label=I_FOLDER)
+        self.recv_label.set_line_wrap(True)
+        left.pack_start(self.recv_label, False, False, 0)
+        open_dir = Gtk.Button(label=I_FOLDER + "  carpeta")
         open_dir.connect("clicked", lambda _b: subprocess.Popen(["xdg-open", download_dir()],
                                                                stdout=subprocess.DEVNULL,
                                                                stderr=subprocess.DEVNULL))
-        recv.pack_end(open_dir, False, False, 0)
-        root.pack_start(recv, False, False, 0)
+        left.pack_start(open_dir, False, False, 0)
+        root.pack_start(left, False, False, 0)
+
+        # right column: nearby devices (scrolls when there are many)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        right.pack_start(label("cerca de ti", "muted"), False, False, 0)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_size_request(200, -1)
+        scroll.set_max_content_height(300)
+        scroll.set_propagate_natural_height(True)
+        self.devices_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        scroll.add(self.devices_box)
+        right.pack_start(scroll, True, True, 0)
+        root.pack_start(right, True, True, 0)
 
         self.msg = label("", "muted")
-        root.pack_start(self.msg, False, False, 0)
+        self.msg.set_line_wrap(True)
+        left.pack_start(self.msg, False, False, 0)
 
         self.refresh()
         GLib.timeout_add(2000, self.refresh)
