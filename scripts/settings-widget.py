@@ -161,8 +161,12 @@ class Settings(Gtk.Window):
                     ("theme", I_THEME, "Tema", self.build_theme())]
         for name, glyph, text, page in sections:
             self.stack.add_named(page, name)
-            b = Gtk.Button(label=f"{glyph}  {text}")
+            b = Gtk.Button()
             add_class(b, "section")
+            row = Gtk.Box(spacing=10)
+            row.pack_start(Gtk.Label(label=glyph), False, False, 0)
+            row.pack_start(Gtk.Label(label=text, xalign=0), True, True, 0)
+            b.add(row)
             b.connect("clicked", self.show_section, name)
             self.section_btns[name] = b
             side.pack_start(b, False, False, 0)
