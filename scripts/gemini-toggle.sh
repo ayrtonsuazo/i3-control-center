@@ -1,11 +1,28 @@
 #!/usr/bin/env bash
 # Bar icon: show or hide the Gemini window (Firefox "gemini-widget" profile, page only) under the icon.
-crit='[class="^firefox$" title="^Google Gemini"]'
-has_window() { i3-msg -t get_tree | grep -q '"name":"Google Gemini'; }
-if ! has_window; then
+crit='[class="^org\.mozilla\.firefox$" title="^Google Gemini"]'
+find_state() {  # prints "scratch" if the window is in the scratchpad, "shown" if visible, "" if absent
+  i3-msg -t get_tree | python3 -c '
+import json,sys
+def walk(n,ws):
+    if n.get("type")=="workspace": ws=n.get("name","")
+    if (n.get("name") or "").startswith("Google Gemini"):
+        print("scratch" if ws=="__i3_scratch" else "shown"); sys.exit(0)
+    for k in ("nodes","floating_nodes"):
+        for c in n.get(k,[]): walk(c,ws)
+walk(json.load(sys.stdin),"")
+print("")'
+}
+state=$(find_state)
+if [ -z "$state" ]; then
   setsid -f firefox -no-remote -P gemini-widget --new-instance https://gemini.google.com/app >/dev/null 2>&1
-  for _ in $(seq 1 60); do sleep 0.25; has_window && break; done
+  for _ in $(seq 1 60); do sleep 0.25; state=$(find_state); [ -n "$state" ] && break; done
   sleep 1
+  state=$(find_state)
+fi
+if [ "$state" = "shown" ]; then
+  i3-msg "$crit move scratchpad" >/dev/null 2>&1   # hide
+  exit 0
 fi
 x=$(python3 - <<'PY'
 import gi
