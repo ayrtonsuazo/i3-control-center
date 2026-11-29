@@ -2,10 +2,12 @@
 """Music widget for i3: a compact pill (title + controls) that expands into a
 card with artwork, progress and controls. Uses playerctl (MPRIS)."""
 import hashlib
+import json
 import os
 import signal
 import subprocess
 import threading
+import urllib.parse
 import urllib.request
 
 import gi
@@ -87,6 +89,28 @@ def playerctl(*args, timeout=3):
 def fmt_time(us):
     secs = max(0, int(us // 1_000_000))
     return f"{secs // 60:02d}:{secs % 60:02d}"
+
+
+def itunes_cover(artist, title):
+    """Large cover from the iTunes catalogue (no key needed). Cached per track; "" if not found."""
+    if not (artist or title):
+        return ""
+    os.makedirs(CACHE, exist_ok=True)
+    path = os.path.join(CACHE, hashlib.sha1(f"{artist}|{title}".encode()).hexdigest() + ".cover")
+    if os.path.exists(path):
+        return path
+    query = urllib.parse.urlencode({"term": f"{artist} {title}", "entity": "song", "limit": 1})
+    try:
+        with urllib.request.urlopen(f"https://itunes.apple.com/search?{query}", timeout=6) as resp:
+            results = json.load(resp).get("results", [])
+        if not results:
+            return ""
+        art = results[0]["artworkUrl100"].replace("100x100bb", "1200x1200bb")
+        with urllib.request.urlopen(art, timeout=10) as resp, open(path, "wb") as out:
+            out.write(resp.read())
+        return path
+    except (OSError, KeyError, ValueError, IndexError):
+        return ""
 
 
 def fetch_art(url):
@@ -433,20 +457,24 @@ bar_delimiter = 59
                 self.scale.set_value(pos_us / 1_000_000)
             self.t_now.set_text(fmt_time(pos_us))
             self.t_len.set_text(fmt_time(self.length_us) if self.length_us else "--:--")
-            self.load_art(art_url)
+            self.load_art(art_url, artist, title)
         return True
 
-    def load_art(self, url):
-        if url == self.current_art:
+    def load_art(self, url, artist="", title=""):
+        key = f"{artist}|{title}|{url}"
+        if key == self.current_art:
             return
-        self.current_art = url
+        self.current_art = key
         if url.startswith(("http://", "https://")):
-            threading.Thread(target=lambda: GLib.idle_add(self._art_ready, url, fetch_art(url)), daemon=True).start()
+            threading.Thread(target=lambda: GLib.idle_add(self._art_ready, key, fetch_art(url)), daemon=True).start()
         else:
             self.show_art(fetch_art(url))
+        # the player's own cover is small (Firefox sends 60 px): try the large one from the catalogue
+        threading.Thread(target=lambda: GLib.idle_add(self._art_ready, key, itunes_cover(artist, title)),
+                         daemon=True).start()
 
-    def _art_ready(self, url, path):
-        if url == self.current_art:
+    def _art_ready(self, key, path):
+        if key == self.current_art and path:
             self.show_art(path)
         return False
 
