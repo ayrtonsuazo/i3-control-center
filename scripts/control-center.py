@@ -41,7 +41,7 @@ entry { background: #3a3750; color: #d6d3e4; border: none; border-radius: 0; }
 
 
 TILE_CSS = b"""
-.tile { background-color: #3a3750; border-radius: 16px; padding: 12px; }
+.tile { background-color: #3a3750; border-radius: 0; padding: 12px; }
 .tile-icon { font-size: 16pt; color: #6fc3c8; }
 .tile-title { font-weight: bold; font-size: 11pt; }
 .tile-status { color: #8e89a8; font-size: 8pt; }
