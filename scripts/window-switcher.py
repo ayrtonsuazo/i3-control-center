@@ -29,8 +29,8 @@ MAX_ROWS = 15
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 FIFO = os.path.join(RUNTIME, "window-switcher.fifo")
 IGNORE_CLASSES = {"Polybar", "i3bar"}
-PALETTE = {"bg": "#272727", "border": "#383838", "sel": "#383838", "cyan": "#ef5350",
-           "fg": "#cacaca", "muted": "#8a8a8a", "pink": "#e53935"}
+PALETTE = {"bg": "#272727", "border": "#383838", "sel": "#383838", "cyan": "#6fc3c8",
+           "fg": "#d6d3e4", "muted": "#8e89a8", "pink": "#e5707a"}
 I_CLOSE = chr(0xF00D)
 
 CSS = f"""

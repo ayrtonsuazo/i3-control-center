@@ -23,26 +23,26 @@ I_CPU, I_MEM, I_GPU, I_TEMP = chr(0xF2DB), chr(0xF0E4), chr(0xF26C), chr(0xF2C9)
 
 CSS = b"""
 window { background-color: #272727; border: 1px solid #383838; }
-label, button { font-family: "Iosevka Nerd Font"; color: #cacaca; }
+label, button { font-family: "Iosevka Nerd Font"; color: #d6d3e4; }
 .head { font-size: 11pt; font-weight: bold; }
-.sub { font-size: 8pt; color: #8a8a8a; }
-.key { font-size: 9pt; color: #8a8a8a; }
+.sub { font-size: 8pt; color: #8e89a8; }
+.key { font-size: 9pt; color: #8e89a8; }
 .val { font-size: 10pt; font-weight: bold; }
 .big { font-size: 20pt; font-weight: bold; }
-.cyan { color: #ef5350; }
-.pink { color: #e53935; }
-.purple { color: #cacaca; }
-.icon { font-size: 12pt; color: #ef5350; }
+.cyan { color: #6fc3c8; }
+.pink { color: #e5707a; }
+.purple { color: #9a8fd0; }
+.icon { font-size: 12pt; color: #6fc3c8; }
 .sep { background-color: #383838; min-height: 1px; }
 button { background: transparent; border: 1px solid #383838; border-radius: 0; padding: 8px 4px; box-shadow: none; }
 button:hover { background: #383838; }
-button.active { background: #ef5350; border-color: #ef5350; }
+button.active { background: #6fc3c8; border-color: #6fc3c8; }
 button.active label { color: #272727; }
 button label { font-size: 13pt; }
 progressbar trough { background: #383838; border-radius: 0; min-height: 4px; }
-progressbar progress { background: #cacaca; border-radius: 0; min-height: 4px; }
-progressbar.pink progress { background: #e53935; }
-progressbar.cyan progress { background: #ef5350; }
+progressbar progress { background: #9a8fd0; border-radius: 0; min-height: 4px; }
+progressbar.pink progress { background: #e5707a; }
+progressbar.cyan progress { background: #6fc3c8; }
 """
 
 

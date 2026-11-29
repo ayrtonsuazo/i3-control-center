@@ -26,7 +26,7 @@ BARS = 48
 BOTTOM_GAP = 60
 
 # palette from the purple bar
-BG, CYAN, PINK, PURPLE, MUTED, FG = "#272727", "#ef5350", "#e53935", "#cacaca", "#8a8a8a", "#cacaca"
+BG, CYAN, PINK, PURPLE, MUTED, FG = "#272727", "#6fc3c8", "#e5707a", "#9a8fd0", "#8e89a8", "#d6d3e4"
 I_SEND, I_CANCEL, I_REC, I_BUSY = chr(0xF1D8), chr(0xF00D), chr(0xF111), chr(0xF110)
 
 CSS = f"""

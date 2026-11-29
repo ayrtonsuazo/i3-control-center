@@ -18,12 +18,12 @@ I_VOL, I_MUTE, I_SUN, I_TV = chr(0xF028), chr(0xF026), chr(0xF185), chr(0xF26C)
 I_MOON, I_REBOOT, I_OFF = chr(0xF186), chr(0xF2F1), chr(0xF011)
 
 CSS = b"""
-window { background-color: #272727; color: #cacaca; }
-label, button { font-family: "Iosevka Nerd Font"; font-size: 12pt; color: #cacaca; }
-.icon { color: #ef5350; font-size: 14pt; }
-.dim { color: #8a8a8a; }
-.cyan { color: #ef5350; }
-.pink { color: #e53935; }
+window { background-color: #272727; color: #d6d3e4; }
+label, button { font-family: "Iosevka Nerd Font"; font-size: 12pt; color: #d6d3e4; }
+.icon { color: #6fc3c8; font-size: 14pt; }
+.dim { color: #8e89a8; }
+.cyan { color: #6fc3c8; }
+.pink { color: #e5707a; }
 .sep { background-color: #383838; min-height: 1px; }
 button { background: transparent; border: none; border-radius: 0; padding: 4px 10px; box-shadow: none; }
 button:hover { background: #383838; }
@@ -31,21 +31,21 @@ row { background: transparent; padding: 4px 6px; }
 row:hover { background-color: #383838; }
 list, listbox { background: transparent; }
 switch { background: #383838; border-radius: 0; border: none; min-height: 16px; min-width: 36px; }
-switch:checked { background: #ef5350; }
-switch slider { background: #cacaca; border-radius: 0; min-width: 14px; min-height: 14px; }
+switch:checked { background: #6fc3c8; }
+switch slider { background: #d6d3e4; border-radius: 0; min-width: 14px; min-height: 14px; }
 scale trough { background: #383838; border-radius: 0; min-height: 4px; }
-scale highlight { background: #cacaca; border-radius: 0; }
-scale slider { background: #e53935; border-radius: 0; min-width: 12px; min-height: 12px; }
-entry { background: #383838; color: #cacaca; border: none; border-radius: 0; }
+scale highlight { background: #9a8fd0; border-radius: 0; }
+scale slider { background: #e5707a; border-radius: 0; min-width: 12px; min-height: 12px; }
+entry { background: #383838; color: #d6d3e4; border: none; border-radius: 0; }
 """
 
 
 TILE_CSS = b"""
 .tile { background-color: #383838; border-radius: 0; padding: 12px; }
-.tile-icon { font-size: 16pt; color: #ef5350; }
+.tile-icon { font-size: 16pt; color: #6fc3c8; }
 .tile-title { font-weight: bold; font-size: 11pt; }
-.tile-status { color: #8a8a8a; font-size: 8pt; }
-button.active { background-color: #ef5350; color: #272727; }
+.tile-status { color: #8e89a8; font-size: 8pt; }
+button.active { background-color: #6fc3c8; color: #272727; }
 button.active label { color: #272727; }
 """
 
