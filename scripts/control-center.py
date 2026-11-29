@@ -16,6 +16,7 @@ I_SYNC, I_LINK, I_UNLINK, I_ADD = chr(0xF021), chr(0xF0C1), chr(0xF127), chr(0xF
 I_DOWN, I_UP = chr(0xF078), chr(0xF077)  # chevrons to fold/unfold a list
 I_VOL, I_MUTE, I_SUN, I_TV = chr(0xF028), chr(0xF026), chr(0xF185), chr(0xF26C)
 I_MOON, I_REBOOT, I_OFF = chr(0xF186), chr(0xF2F1), chr(0xF011)
+I_BELL_OFF = chr(0xF1F6)
 
 CSS = b"""
 window { background-color: #272727; color: #d6d3e4; }
@@ -195,6 +196,11 @@ class ControlCenter(Gtk.Window):
         self.bt_rev = Gtk.Revealer(reveal_child=False)
         self.bt_rev.add(self.bt_list.scroll)
         root.pack_start(self.bt_rev, False, False, 0)
+
+        # --- do not disturb: dunst pauses notifications
+        self.dnd = Gtk.ToggleButton(label=f"{I_BELL_OFF}  No molestar")
+        self.dnd.connect("toggled", self.on_dnd)
+        root.pack_start(self.dnd, False, False, 0)
 
         # --- power profile
         prof = Gtk.Box(spacing=6, homogeneous=True)
@@ -425,9 +431,15 @@ class ControlCenter(Gtk.Window):
                            lambda _r: (self.load_bt(), self.refresh_fast(), False)[-1])
 
     # ---- audio / brightness / cast / power -------------------------------
+    def on_dnd(self, button):
+        if self.guard:
+            return
+        run_quiet(["dunstctl", "set-paused", "true" if button.get_active() else "false"])
+
     def refresh_fast(self):
         self.guard = True
         try:
+            self.dnd.set_active(out(["dunstctl", "is-paused"]) == "true")
             self.wifi_switch.set_active(wifi_enabled())
             self.bt_switch.set_active(bt_powered())
             current = out(["powerprofilesctl", "get"])
