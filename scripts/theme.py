@@ -80,8 +80,12 @@ def color(key):
     return _CURRENT["widgets"][key]
 
 
+SQUARE_CSS = "* { border-radius: 0; }\n"  # the whole desktop has square corners
+
+
 def recolor(css):
-    """Replace the default widget colours in a CSS string (str or bytes) with the palette's."""
+    """Replace the default widget colours in a CSS string (str or bytes) with the palette's.
+    Also drops the GTK theme's rounded corners: every widget stays square."""
     is_bytes = isinstance(css, bytes)
     text = css.decode("utf-8") if is_bytes else css
     # two passes, so a new colour equal to another default is never replaced twice
@@ -89,6 +93,7 @@ def recolor(css):
         text = text.replace(default, f"@@theme{i}@@")
     for i, key in enumerate(DEFAULT_WIDGETS):
         text = text.replace(f"@@theme{i}@@", _CURRENT["widgets"][key])
+    text = SQUARE_CSS + text  # first, so any rule below can still override it
     return text.encode("utf-8") if is_bytes else text
 
 

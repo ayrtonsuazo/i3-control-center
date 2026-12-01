@@ -19,7 +19,7 @@ I3/
 │   ├── music-widget.py           reproductor (píldora + tarjeta, playerctl)
 │   ├── music-widget-launch.sh    lanza el reproductor arriba al centro
 │   ├── music-widget-open.sh      clic en el título de la barra: abre o expande
-│   ├── system-widget.py          rendimiento, memoria, GPU y perfil de energía
+│   ├── system-widget.py          rendimiento, RAM por aplicación, GPU y perfil de energía
 │   ├── system-widget-toggle.sh   muestra u oculta el widget de rendimiento
 │   ├── screenshot-area.sh        captura de área: guarda y copia
 │   ├── control-center.py         centro de control (GTK3)

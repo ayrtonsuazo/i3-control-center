@@ -17,7 +17,7 @@ magick "$WP" -resize "${W}x${H}^" -gravity center -extent "${W}x${H}" \
   -blur 0x18 -brightness-contrast -45x-5 \
   \( -size "${W}x${H}" gradient:'#00000000-#000000aa' \) -composite \
   -fill none -stroke '#d8b56b' -strokewidth 2 \
-  -draw "roundrectangle $((BX-BW/2)),$((BY-BH/2)) $((BX+BW/2)),$((BY+BH/2)) 6,6" \
+  -draw "rectangle $((BX-BW/2)),$((BY-BH/2)) $((BX+BW/2)),$((BY+BH/2))" \
   "$OUT"
 exec "$HOME/.local/bin/i3lock" -n -f -i "$OUT" \
   --clock --force-clock \

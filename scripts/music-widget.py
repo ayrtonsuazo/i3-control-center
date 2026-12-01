@@ -49,7 +49,7 @@ label, button { font-family: "Iosevka Nerd Font"; color: #d6d3e4; }
 .cyan { color: #6fc3c8; }
 .pink { color: #e5707a; }
 .ctrl { font-size: 14pt; }
-.play { background-color: #d6d3e4; border-radius: 50%; min-width: 52px; min-height: 52px; padding: 0; }
+.play { background-color: #d6d3e4; border-radius: 0; min-width: 52px; min-height: 52px; padding: 0; }
 .play label { color: #272727; font-size: 17pt; }
 button { background: transparent; border: none; border-radius: 0; padding: 4px 10px; box-shadow: none; }
 button:hover { background: #383838; }
